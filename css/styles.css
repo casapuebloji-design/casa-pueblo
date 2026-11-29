@@ -1003,3 +1003,5 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
 .help-areas a { font-weight: 700; color: inherit; }
 .help-areas span { font-size: 14px; opacity: .8; }
 .field[hidden] { display: none; }
+
+.pay-list .add-pays { display: block; font-size: 12px; opacity: .85; }

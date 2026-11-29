@@ -403,6 +403,7 @@ function paymentsBoard() {
     foot: `<button class="btn btn-primary" id="pb-edit">${icon('edit')}${cm.ms.length ? 'עריכת התשלומים' : 'הזנת התשלומים מההסכם'}</button><button class="btn btn-ghost" id="pb-inv">${icon('receipt')}העלאת חשבונית</button><button class="btn btn-ghost" data-close>סגירה</button>`,
     onOpen(el) {
       el.querySelectorAll('[data-paycheck]').forEach((b) => (b.onclick = () => togglePaid(b.dataset.paycheck, reopen)));
+      el.querySelectorAll('[data-addpay]').forEach((b) => (b.onclick = () => { closeModal(); additionPaymentsForm(b.dataset.addpay, () => { App.render(); paymentsBoard(); }); }));
       el.querySelector('#pb-edit').onclick = () => { closeModal(); paymentPlanEditor(); };
       // the invoice form replaces this window; when it is saved, this window opens again with the change
       bindInvoices(el, reopen);

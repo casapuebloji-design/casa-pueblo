@@ -52,6 +52,18 @@ function financeModel(d) {
   };
 }
 
+// An addition can be paid in several parts (c.payments: [{date, amount}]). c.paid holds the date it was paid in full.
+// Older additions have only c.paid, meaning paid in full.
+function addPaidSum(c) {
+  const amount = Number(c.amount) || 0;
+  if (Array.isArray(c.payments) && c.payments.length) return Math.min(c.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0), amount || Infinity);
+  return c.paid ? amount : 0;
+}
+function addPayments(c) {
+  if (Array.isArray(c.payments) && c.payments.length) return c.payments;
+  return c.paid ? [{ date: c.paid, amount: Number(c.amount) || 0 }] : [];
+}
+
 // Payments to Casa Pueblo. The contract payments (from the signed agreement) and the approved
 // additions are tracked separately: "paid" and "left" refer to the contract only.
 function casaModel(d) {
@@ -63,7 +75,7 @@ function casaModel(d) {
   const adds = (d.changes || []).filter((c) => c.status === 'approved');
   const pending = (d.changes || []).filter((c) => c.status !== 'approved');
   const addTotal = sum(adds);
-  const addPaid = sum(adds.filter((c) => c.paid));
+  const addPaid = adds.reduce((s, c) => s + addPaidSum(c), 0);
   return {
     ms, contract, total: contract, paid, left: contract - paid, next,
     adds, pending, addTotal, addPaid, addLeft: addTotal - addPaid, approvedChanges: addTotal,
