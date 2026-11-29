@@ -601,3 +601,13 @@ body.theme-navy { overflow-x: clip; }
 .stage-steps i.done { background: #f0a85a; }
 .stage-steps i.start { background: #7fb2f0; }
 .stage-steps i.active, .stage-steps i.delay { background: #6fd39a; }
+
+/* demo.html: the sales demo bar */
+.showcase-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px; background: var(--gold); color: #0c172a; font-size: 13.5px; line-height: 1.35; }
+.showcase-bar b { font-weight: 700; }
+.showcase-bar .sc-cta { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; background: #0c172a; color: #fff !important; text-decoration: none; font-weight: 600; padding: 7px 12px; border-radius: 999px; font-size: 13px; }
+.showcase-bar .sc-cta svg { width: 16px; height: 16px; }
+.showcase-bar .sc-cta:hover { background: #1e3554; }
+@media (max-width: 640px) { .showcase-bar .sc-long { display: none; } }
+.showcase #logout { display: none !important; }
+.sc-list { margin: 0 0 14px; padding-inline-start: 20px; line-height: 1.8; }
