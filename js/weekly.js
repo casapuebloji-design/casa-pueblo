@@ -1,5 +1,5 @@
 /* Weekly summary: what we did this week and what comes next.
-   The team edits a draft during the week. On Friday at 15:00 Jorge gets an email to approve or fix it,
+   The team edits a draft during the week. On Friday at 13:00 Jorge gets an email to approve or fix it,
    and at 17:00 the approved summary is published and the family is notified (supabase/functions/weekly). */
 
 const WEEKLY_STATUS = { draft: ['yellow', 'טיוטה'], approved: ['blue', 'אושר, יישלח ב־17:00'], sent: ['green', 'נשלח ללקוחות'] };
@@ -39,6 +39,29 @@ function weekActivity(d, friday) {
 }
 function weekPhotos(d, friday) { return [...new Set(weekActivity(d, friday).flatMap((x) => x.photos))]; }
 
+// Work that started and also finished this week is one point: only the finish ("סיימנו לרצף…"),
+// never "התחלנו לרצף… סיימנו לרצף…". Jorge writes both in the journal as they happen.
+const WK_START = /^(התחלנו|התחילו|החלנו|החלו|התחיל|התחילה)\s+/;
+const WK_END = /^(סיימנו|סיימו|השלמנו|הסתיים|הסתיימה|הסתיימו|הושלם|הושלמה|הושלמו)\s+/;
+function wkWords(s) {
+  const stop = new Set(['את', 'של', 'עם', 'גם', 'כל', 'על', 'אל', 'עד', 'וגם']);
+  return new Set(s.replace(/[.,:;!?"'()״׳]/g, ' ').split(/\s+/).map((w) => w.replace(/^[בלהו](?=[֐-׿]{3,})/, '')).filter((w) => w.length >= 3 && !stop.has(w)));
+}
+function wkSameWork(a, b) {
+  const x = wkWords(a), y = wkWords(b);
+  if (!x.size || !y.size) return false;
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return shared / Math.min(x.size, y.size) >= 0.6;
+}
+function dropStartedAndFinished(texts) {
+  const parts = texts.flatMap((t) => t.split(/(?<=\.)\s+/)).map((s) => s.trim()).filter(Boolean);
+  return parts.filter((p) => {
+    if (!WK_START.test(p)) return true;
+    const what = p.replace(WK_START, '');
+    return !parts.some((q) => WK_END.test(q) && wkSameWork(what, q.replace(WK_END, '')));
+  });
+}
+
 // A first draft from what happened in the project this week. The team edits it before approval.
 // The photo journal's texts come first: one point per topic, with everything written about it that week.
 function weeklyDraft(d, friday) {
@@ -54,7 +77,7 @@ function weeklyDraft(d, friday) {
     topics.set(x.name, t);
   });
   const done = [
-    ...[...topics].map(([name, texts]) => (texts.length ? `${name}: ${texts.map((x) => x.replace(/\.$/, '')).join('. ')}.` : name)),
+    ...[...topics].map(([name, all]) => { const texts = dropStartedAndFinished(all); return texts.length ? `${name}: ${texts.map((x) => x.replace(/\.$/, '')).join('. ')}.` : name; }),
     ...d.timeline.filter((s) => inWeek(s.ae)).map((s) => `הסתיים שלב ${s.name}`),
     ...d.plans.filter((p) => inWeek(p.versions[0].date)).map((p) => `הועלתה ${p.title} (גרסה ${p.versions[0].v})`),
     ...d.changes.filter((c) => c.status === 'approved' && inWeek(c.date)).map((c) => `אושר שינוי #${c.no}: ${c.title}`),
@@ -141,7 +164,7 @@ Pages['bo-weekly'] = () => {
     title: 'סיכום שבועי',
     html: `
       <div class="page-head"><div><a class="link-btn small" href="#/bo-project">← ${esc(d.project.name)}</a><h1 style="margin-top:4px">סיכום שבועי · ${fmtDate(friday)}</h1>
-        <p>ביום שישי ב־15:00 נשלח לחורחה מייל לאישור. ב־17:00 הסיכום שאושר עולה לאפליקציה, והמשפחה מקבלת התראה. סיכום שלא אושר לא נשלח.</p></div>
+        <p>ביום שישי ב־13:00 נשלח לחורחה מייל לאישור. ב־17:00 הסיכום שאושר עולה לאפליקציה, והמשפחה מקבלת התראה. סיכום שלא אושר לא נשלח.</p></div>
         ${w ? pill(...WEEKLY_STATUS[w.status]) : pill('gray', 'עוד לא נכתב')}</div>
       <article class="card card-pad" style="max-width:900px">
         <div class="form-grid two">
