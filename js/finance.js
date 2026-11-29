@@ -45,6 +45,10 @@ function togglePaid(key, after = () => App.render()) {
   if (!item) return;
   const name = kind === 'm' ? `תשלום ${Number(id) + 1} – ${item.name}` : `תוספת #${item.no} – ${item.title}`;
   const commit = (paid) => {
+    if (kind === 'c') {
+      if (paid) { const left = (Number(item.amount) || 0) - addPaidSum(item); item.payments = [...addPayments(item), ...(left > 0 ? [{ date: paid, amount: left }] : [])]; }
+      else item.payments = [];
+    }
     item.paid = paid;
     if (!paid && kind === 'm') item.invoice = '';
     Store.log(`${paid ? 'סימן כשולם' : 'ביטל סימון תשלום'}: ${name} ${ils(item.amount)}`, TEAM.pm.name);
@@ -55,7 +59,7 @@ function togglePaid(key, after = () => App.render()) {
   if (!item.paid) return commit(TODAY);
   openModal({
     title: 'ביטול הסימון "שולם"',
-    body: `<p style="margin-top:0"><b>${esc(name)}</b> · ${ils(item.amount)}</p><p class="ink-2">סומן כשולם ב־${fmtDate(item.paid)}. לבטל את הסימון?</p>`,
+    body: `<p style="margin-top:0"><b>${esc(name)}</b> · ${ils(item.amount)}</p><p class="ink-2">סומן כשולם ב־${fmtDate(item.paid)}. לבטל את הסימון?${kind === 'c' && addPayments(item).length > 1 ? ' כל התשלומים החלקיים של התוספת יימחקו.' : ''}</p>`,
     foot: `<button class="btn btn-primary" id="tp-yes">ביטול הסימון</button><button class="btn btn-ghost" data-close>השארה כשולם</button>`,
     onOpen(el) { el.querySelector('#tp-yes').onclick = () => { closeModal(); commit(null); }; },
   });
@@ -94,11 +98,13 @@ function additionsHtml(cm, editable) {
       <div><dt>יתרה</dt><dd class="num">${ils(cm.addLeft)} <span>${shareOf(cm.addLeft, cm.addTotal)}</span></dd></div>
     </dl>` : ''}
     <ul class="pay-list">
-      ${cm.adds.map((c) => `<li class="${c.paid ? 'paid' : ''}">
+      ${cm.adds.map((c) => { const got = addPaidSum(c), pays = addPayments(c), part = !c.paid && got > 0; return `<li class="${c.paid ? 'paid' : part ? 'next' : ''}">
         ${payCheck(`c:${c.id}`, c.paid, editable)}
-        <div class="pl-main"><b><span class="pay-no">תוספת ${c.no}</span> ${esc(c.title)}</b><span class="sub">${c.paid ? `שולם ${fmtDate(c.paid)}` : `אושר · ${fmtDate(c.date)}`}</span>${invLink(c, editable, `c:${c.id}`)}</div>
+        <div class="pl-main"><b><span class="pay-no">תוספת ${c.no}</span> ${esc(c.title)}</b><span class="sub">${c.paid ? `שולם ${fmtDate(c.paid)}${pays.length > 1 ? ` · ב־${pays.length} תשלומים` : ''}` : part ? `שולם ${ils(got)} מתוך ${ils(c.amount)} · יתרה ${ils((Number(c.amount) || 0) - got)}` : `אושר · ${fmtDate(c.date)}`}</span>
+          ${pays.length > 1 || part ? `<span class="sub add-pays">${pays.map((p) => `${fmtDate(p.date)}: ${ils(p.amount)}`).join(' · ')}</span>` : ''}
+          ${invLink(c, editable, `c:${c.id}`)}${editable && !c.paid ? `<button class="inv-link add" data-addpay="${esc(c.id)}">${icon('plus', 'xs')}תשלום חלקי</button>` : ''}${editable && pays.length > 1 ? `<button class="inv-link" data-addpay="${esc(c.id)}">${icon('edit', 'xs')}התשלומים</button>` : ''}</div>
         <div class="pl-amt"><b class="num">${ils(c.amount)}</b><span class="sub">כולל מע"מ</span></div>
-      </li>`).join('')}
+      </li>`; }).join('')}
       ${cm.pending.map((c) => `<li class="pending">
         <span class="pay-check muted" aria-hidden="true"></span>
         <div class="pl-main"><b><span class="pay-no">תוספת ${c.no}</span> ${esc(c.title)}</b><span class="sub">ממתין לאישור הלקוח · ${fmtDate(c.date)}</span></div>
@@ -106,6 +112,55 @@ function additionsHtml(cm, editable) {
       </li>`).join('')}
     </ul>
     <p class="form-hint">תוספת נכנסת לסה״כ הפרויקט רק אחרי שהלקוח מאשר אותה.</p>`;
+}
+
+// Back Office: record a partial payment for an addition, or remove one. Paid in full = c.paid gets the date.
+function additionPaymentsForm(id, after = () => App.render()) {
+  const c = (Store.data.changes || []).find((x) => x.id === id);
+  if (!c) return;
+  const amount = Number(c.amount) || 0;
+  const draw = () => {
+    const pays = addPayments(c), got = addPaidSum(c), left = Math.max(amount - got, 0);
+    openModal({
+      title: `תשלומים · תוספת ${c.no}`,
+      body: `<p style="margin-top:0"><b>${esc(c.title)}</b> · ${ils(amount)} כולל מע"מ</p>
+        <dl class="pay-sum"><div><dt>שולם</dt><dd class="num">${ils(got)}</dd></div><div><dt>יתרה</dt><dd class="num">${ils(left)}</dd></div></dl>
+        ${pays.length ? `<ul class="rows">${pays.map((p, i) => `<li class="row"><div class="main-col"><div class="title num">${ils(p.amount)}</div><div class="sub">${fmtDate(p.date)}</div></div>
+          <div class="end"><button class="btn btn-sm btn-quiet" data-delpay="${i}">מחיקה</button></div></li>`).join('')}</ul>` : '<p class="small muted">עוד לא נרשם תשלום על התוספת הזאת.</p>'}
+        ${left > 0 ? `<h3 style="margin:18px 0 8px">תשלום חדש</h3>
+        <div class="grid md-2"><label class="field"><span>סכום (₪)</span><input class="input num" id="ap-amt" type="number" min="1" step="1" inputmode="numeric" value="${left}"></label>
+        <label class="field"><span>תאריך</span><input class="input" id="ap-date" type="date" value="${TODAY}"></label></div>
+        <p class="form-hint">כשהתשלומים מגיעים לסכום התוספת, היא מסומנת כשולמה.</p>` : ''}`,
+      foot: `${left > 0 ? `<button class="btn btn-primary" id="ap-save">${icon('check')}רישום התשלום</button>` : ''}<button class="btn btn-ghost" id="ap-close">סגירה</button><span class="pp-err" id="ap-err" role="alert"></span>`,
+      onOpen(el) {
+        const close = () => { closeModal(); after(); };
+        el.querySelector('#ap-close').onclick = close;
+        const save = () => { c.paid = addPaidSum(c) >= amount && amount > 0 ? (c.payments[c.payments.length - 1] || {}).date || TODAY : null; Store.save(); };
+        el.querySelectorAll('[data-delpay]').forEach((b) => (b.onclick = () => {
+          const list = [...addPayments(c)];
+          const [gone] = list.splice(Number(b.dataset.delpay), 1);
+          c.payments = list;
+          save();
+          Store.log(`מחק תשלום חלקי: תוספת #${c.no} – ${c.title} ${ils(gone.amount)}`, TEAM.pm.name);
+          closeModal();
+          draw();
+        }));
+        const sv = el.querySelector('#ap-save');
+        if (sv) sv.onclick = () => {
+          const a = Math.round(Number(el.querySelector('#ap-amt').value) || 0);
+          const date = el.querySelector('#ap-date').value || TODAY;
+          if (a <= 0) { el.querySelector('#ap-err').textContent = 'צריך סכום גדול מאפס.'; return; }
+          if (a > left) { el.querySelector('#ap-err').textContent = `הסכום גדול מהיתרה (${ils(left)}).`; return; }
+          c.payments = [...addPayments(c), { date, amount: a }].sort((x, y) => String(x.date).localeCompare(String(y.date)));
+          save();
+          Store.log(`רשם תשלום: תוספת #${c.no} – ${c.title} ${ils(a)}${c.paid ? ' (שולמה במלואה)' : ''}`, TEAM.pm.name);
+          toast(c.paid ? `תוספת ${c.no} שולמה במלואה` : `נרשם תשלום של ${ils(a)}. יתרה ${ils(amount - addPaidSum(c))}`);
+          close();
+        };
+      },
+    });
+  };
+  draw();
 }
 
 /* ---------- Casa Pueblo's invoices to the family ---------- */
