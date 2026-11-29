@@ -58,7 +58,7 @@ const App = {
 
     const r = this.parse();
     const staff = this.isStaffView();
-    document.body.className = staff ? '' : 'theme-navy';
+    document.body.className = (staff ? '' : 'theme-navy') + (window.CASA_SHOWCASE ? ' showcase' : '');
     const allowed = staff ? STAFF_NAV.map((n) => n[0]) : [...CLIENT_NAV, ...CLIENT_EXTRA].map((n) => n[0]);
     let page = r.page;
     if (!allowed.includes(page) || !Pages[page]) page = staff ? 'bo-home' : 'home';
