@@ -67,7 +67,7 @@ const App = {
     const view = Pages[page](r.q);
     document.title = `${view.title} · CASA | הבית שלי`;
     const restoreFocus = document.activeElement && document.activeElement.id;
-    app.innerHTML = shellView(page, view, staff);
+    app.innerHTML = (window.CASA_SHOWCASE ? showcaseBar() : '') + shellView(page, view, staff);
     const main = app.querySelector('.main');
     view.mount(main);
     bindShell(app);
@@ -547,8 +547,9 @@ if (window.CASA_MODE === 'live' && !Live.enabled()) {
   bootLive();
 } else {
 Store.load();
+if (window.CASA_SHOWCASE) bootShowcase();
 // ?as=client / ?as=staff opens the demo straight in that role (handy for presentations).
-(() => {
+else (() => {
   const as = new URLSearchParams(location.search).get('as');
   const nav = new URLSearchParams(location.search).get('nav');
   if (as === 'client' || as === 'staff') { Store.session = { role: as, view: as, nav: nav === 'side' ? 'side' : 'tabs' }; Store.save(); }
@@ -557,3 +558,49 @@ window.addEventListener('hashchange', () => { closeAllModals(); App.render(); })
 App.render();
 }
 function closeAllModals() { while (modalStack.length) closeModal(); }
+
+/* ---------- demo.html: the sales demo ----------
+   What a client sees, with the demo family "אברהמי". No login, no Back Office, and every visit starts fresh.
+   Phone, mail and WhatsApp links inside the demo are fictional, so they are switched off; only "דברו איתנו" works. */
+function bootShowcase() {
+  Store.data = seedData();
+  Store.session = { role: 'client', view: 'client', nav: 'tabs' };
+  Store.save();
+  document.body.classList.add('showcase');
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="tel:"], a[href^="mailto:"], a[href*="wa.me"], a[href*="whatsapp.com"]');
+    if (!a || a.hasAttribute('data-cta')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    toast('בהדגמה אנשי הקשר בדויים. בפורטל האמיתי זה פותח שיחה, מייל או וואטסאפ.');
+  }, true);
+  let seen = false;
+  try { seen = sessionStorage.getItem('casa-showcase-welcome') === '1'; } catch (e) { /* ignore */ }
+  if (!seen) setTimeout(showcaseWelcome, 400);
+}
+function showcaseLink() {
+  const phone = '972526248756'; // Jorge's work phone
+  const text = 'שלום חורחה, ראיתי את ההדגמה של הפורטל של קאסה פואבלו ואשמח לשמוע עוד';
+  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
+function showcaseBar() {
+  return `<div class="showcase-bar" role="note">
+    <span class="sc-txt"><b>הדגמה</b><span class="sc-long"> · כך נראה האזור האישי של לקוחות קאסה פואבלו. אפשר ללחוץ על הכול.</span></span>
+    <a class="sc-cta" data-cta href="${showcaseLink()}" target="_blank" rel="noopener">${icon('whatsapp')}<span>רוצים כזה לבית שלכם? דברו איתנו</span></a>
+  </div>`;
+}
+function showcaseWelcome() {
+  try { sessionStorage.setItem('casa-showcase-welcome', '1'); } catch (e) { /* ignore */ }
+  openModal({
+    title: 'ברוכים הבאים ל־CASA | הבית שלי',
+    body: `<p style="margin-top:0">זה האזור האישי שכל לקוח של קאסה פואבלו מקבל לפרויקט שלו. כאן אתם רואים אותו דרך פרויקט לדוגמה: <b>בית אברהמי</b>.</p>
+      <ul class="sc-list">
+        <li>תמונות ויומן מהשטח, עם תאריכים ושלבי עבודה</li>
+        <li>התכניות העדכניות, הבחירות והחומרים</li>
+        <li>מה מחכה לאישור שלכם, ומה שילמתם ומה נשאר</li>
+        <li>מסמכים, אנשי מקצוע ואחריות, וסיכום שבועי בכל יום שישי</li>
+      </ul>
+      <p class="small muted" style="margin-bottom:0">המשפחה והנתונים בדויים. אפשר ללחוץ, לאשר ולהעלות. שום דבר לא נשמר, ובכל כניסה ההדגמה מתחילה מחדש.</p>`,
+    foot: `<button class="btn btn-primary" data-close>יאללה, להתחיל</button>`,
+  });
+}

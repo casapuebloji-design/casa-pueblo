@@ -1,6 +1,7 @@
 /* Shared UI helpers: state, formatting, icons, modal, toast, tooltip. */
 
-const STORE_KEY = 'casa-portal-demo-v9';
+// demo.html (the sales demo) keeps its own copy, so it never touches the prototype's data in the same browser.
+const STORE_KEY = window.CASA_SHOWCASE ? 'casa-portal-showcase-v1' : 'casa-portal-demo-v9';
 const LIVE_SESSION_KEY = 'casa-live-session';
 
 const Store = {
