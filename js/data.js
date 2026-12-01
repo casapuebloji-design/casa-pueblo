@@ -339,7 +339,7 @@ function emptyProjectData({ name = '', family = '', address = '', client = '', s
       weekly: { updated: start || TODAY, text: 'ברוכים הבאים לאזור האישי של הפרויקט. כאן נעדכן אתכם בכל שבוע.' },
     },
     team: team || JSON.parse(JSON.stringify(TEAM)),
-    members, timeline, plans: [], materials: [], expenses: [], categoryBudgets: {}, casaMilestones: [], changes: [],
+    members, timeline, plans: [], materials: [], expenses: [], categoryBudgets: {}, casaMilestones: [], designMilestones: [], changes: [],
     updates: [], documents: [], pros: [], tickets: [], tasks: [], notifications: [], audit: [], portfolio: [], weeklySummaries: [], todos: [], planCategories: [],
   };
 }

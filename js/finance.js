@@ -40,17 +40,17 @@ function payCheck(key, paid, editable) {
 // Ticks or unticks a payment. `after` redraws whatever screen the box was on.
 function togglePaid(key, after = () => App.render()) {
   const [kind, id] = key.split(':');
-  const ms = Store.data.casaMilestones || [];
-  const item = kind === 'm' ? ms[Number(id)] : Store.data.changes.find((c) => c.id === id);
+  const ms = kind === 'a' ? Store.data.designMilestones || [] : Store.data.casaMilestones || [];
+  const item = kind === 'm' || kind === 'a' ? ms[Number(id)] : Store.data.changes.find((c) => c.id === id);
   if (!item) return;
-  const name = kind === 'm' ? `תשלום ${Number(id) + 1} – ${item.name}` : `תוספת #${item.no} – ${item.title}`;
+  const name = kind === 'm' ? `תשלום ${Number(id) + 1} – ${item.name}` : kind === 'a' ? `תכנון ופיקוח · תשלום ${Number(id) + 1} – ${item.name}` : `תוספת #${item.no} – ${item.title}`;
   const commit = (paid) => {
     if (kind === 'c') {
       if (paid) { const left = (Number(item.amount) || 0) - addPaidSum(item); item.payments = [...addPayments(item), ...(left > 0 ? [{ date: paid, amount: left }] : [])]; }
       else item.payments = [];
     }
     item.paid = paid;
-    if (!paid && kind === 'm') item.invoice = '';
+    if (!paid && kind !== 'c') item.invoice = '';
     Store.log(`${paid ? 'סימן כשולם' : 'ביטל סימון תשלום'}: ${name} ${ils(item.amount)}`, TEAM.pm.name);
     Store.save();
     toast(paid ? `${name} סומן כשולם` : 'הסימון בוטל');
@@ -72,7 +72,8 @@ function payTitle(m, i) {
 }
 
 // The contract payments list. Shared by the family's finance page (read-only) and the Back Office (editable).
-function contractPaymentsHtml(cm, editable) {
+// kind: 'm' = the renovation contract, 'a' = architecture, design and supervision.
+function contractPaymentsHtml(cm, editable, kind = 'm', totalLabel = 'סה״כ ההסכם') {
   if (!cm.ms.length) return '';
   const paidPct = cm.contract ? cm.paid / cm.contract * 100 : 0;
   return `
@@ -80,12 +81,31 @@ function contractPaymentsHtml(cm, editable) {
     <div class="progress dark terra" style="margin-bottom:10px"><i style="width:${Math.min(paidPct, 100).toFixed(1)}%"></i></div>
     <ul class="pay-list">
       ${cm.ms.map((m, i) => `<li class="${m.paid ? 'paid' : m === cm.next ? 'next' : ''}">
-        ${payCheck(`m:${i}`, m.paid, editable)}
-        <div class="pl-main"><b>${payTitle(m, i)}</b><span class="sub">${m.paid ? `שולם ${fmtDate(m.paid)}${m.invoice && !m.invoiceDoc ? ` · ${esc(m.invoice)}` : ''}` : esc(payWhen(m))}</span>${invLink(m, editable, `m:${i}`)}</div>
+        ${payCheck(`${kind}:${i}`, m.paid, editable)}
+        <div class="pl-main"><b>${payTitle(m, i)}</b><span class="sub">${m.paid ? `שולם ${fmtDate(m.paid)}${m.invoice && !m.invoiceDoc ? ` · ${esc(m.invoice)}` : ''}` : esc(payWhen(m))}</span>${invLink(m, editable, `${kind}:${i}`)}</div>
         <div class="pl-amt"><b class="num">${ils(m.amount)}</b><span class="sub">${shareOf(m.amount, cm.contract)}</span></div>
       </li>`).join('')}
-      <li class="total"><span></span><div class="pl-main"><b>סה״כ ההסכם</b></div><div class="pl-amt"><b class="num">${ils(cm.contract)}</b></div></li>
+      <li class="total"><span></span><div class="pl-main"><b>${totalLabel}</b></div><div class="pl-amt"><b class="num">${ils(cm.contract)}</b></div></li>
     </ul>`;
+}
+
+// Architecture, design and supervision: shown only when the project has this fee.
+function designPaymentsHtml(cm, editable) {
+  const ds = cm.design;
+  if (!ds.ms.length) return `<div class="empty">${editable ? 'עוד לא הוזנו תשלומי התכנון. לוחצים "עריכת תשלומי התכנון".' : 'כאן יופיעו תשלומי האדריכלות, העיצוב והפיקוח.'}</div>`;
+  return `<dl class="pay-sum">
+      <div><dt>סה״כ</dt><dd class="num">${ils(ds.contract)}</dd></div>
+      <div><dt>שולם</dt><dd class="num">${ils(ds.paid)} <span>${shareOf(ds.paid, ds.contract)}</span></dd></div>
+      <div><dt>יתרה</dt><dd class="num">${ils(ds.left)} <span>${shareOf(ds.left, ds.contract)}</span></dd></div>
+    </dl>
+    ${contractPaymentsHtml(ds, editable, 'a', 'סה״כ תכנון ופיקוח')}`;
+}
+function designPaymentsCard(cm, editable) {
+  if (!cm.design.ms.length && !cm.design.contract) return '';
+  return `<article class="card card-pad" style="margin-top:14px">
+      <div class="card-head"><h3>אדריכלות, עיצוב ופיקוח</h3></div>
+      ${designPaymentsHtml(cm, editable)}
+    </article>`;
 }
 
 // Additions and changes: their own totals and V boxes (only approved ones can be paid).
@@ -175,6 +195,7 @@ function invoiceOf(item) { return item.invoiceDoc ? (Store.data.documents || [])
 function invoicePays(doc, d = Store.data) {
   const out = [];
   (d.casaMilestones || []).forEach((m, i) => { if (m.invoiceDoc === doc.id) out.push(`תשלום ${i + 1}`); });
+  (d.designMilestones || []).forEach((m, i) => { if (m.invoiceDoc === doc.id) out.push(`תכנון ופיקוח ${i + 1}`); });
   (d.changes || []).forEach((c) => { if (c.invoiceDoc === doc.id) out.push(`תוספת ${c.no}`); });
   return out;
 }
@@ -212,6 +233,7 @@ function invoiceForm({ keys = [], after = () => App.render() } = {}) {
   const d = Store.data;
   const items = [
     ...(d.casaMilestones || []).map((m, i) => ({ key: `m:${i}`, item: m, label: `תשלום ${i + 1}${m.name && m.name !== `תשלום ${i + 1}` ? ` · ${m.name}` : ''}` })),
+    ...(d.designMilestones || []).map((m, i) => ({ key: `a:${i}`, item: m, label: `תכנון ופיקוח · תשלום ${i + 1}${m.name && m.name !== `תשלום ${i + 1}` ? ` · ${m.name}` : ''}` })),
     ...(d.changes || []).filter((c) => c.status === 'approved').map((c) => ({ key: `c:${c.id}`, item: c, label: `תוספת ${c.no} · ${c.title}` })),
   ];
   const sumOf = (ks) => items.filter((x) => ks.includes(x.key)).reduce((s, x) => s + (Number(x.item.amount) || 0), 0);
@@ -268,10 +290,14 @@ function invoiceForm({ keys = [], after = () => App.render() } = {}) {
         const mark = el.querySelector('#inv-mark');
         ks.forEach((k) => {
           const [kind, id] = k.split(':');
-          const it = kind === 'm' ? (data.casaMilestones || [])[Number(id)] : (data.changes || []).find((c) => c.id === id);
+          const it = kind === 'm' ? (data.casaMilestones || [])[Number(id)] : kind === 'a' ? (data.designMilestones || [])[Number(id)] : (data.changes || []).find((c) => c.id === id);
           if (!it) return;
           it.invoiceDoc = doc.id;
-          if (mark && mark.checked) it.paid = date;
+          if (mark && mark.checked) {
+            // an addition paid in parts: the invoice settles what is left
+            if (kind === 'c') { const left = (Number(it.amount) || 0) - addPaidSum(it); if (left > 0) it.payments = [...addPayments(it), { date, amount: left }]; }
+            it.paid = date;
+          }
         });
         Store.log(`העלה ${doc.title}${ks.length ? ` (${invoicePays(doc, data).join(', ')})` : ''}`, TEAM.pm.name);
         Store.save();
@@ -290,7 +316,7 @@ function financeCasa() {
   const nextNo = cm.next ? `תשלום ${cm.ms.indexOf(cm.next) + 1}` : '';
   return `
     <div class="kpis four">
-      <div class="card stat"><div class="k">סה״כ הפרויקט</div><div class="v num">${ils(cm.grand)}</div><div class="s">הסכם ${ils(cm.contract)}${cm.addTotal ? ` + תוספות ${ils(cm.addTotal)}` : ''}</div></div>
+      <div class="card stat"><div class="k">סה״כ הפרויקט</div><div class="v num">${ils(cm.grand)}</div><div class="s">הסכם ${ils(cm.contract)}${cm.design.contract ? ` + תכנון ופיקוח ${ils(cm.design.contract)}` : ''}${cm.addTotal ? ` + תוספות ${ils(cm.addTotal)}` : ''}</div></div>
       <div class="card stat"><div class="k">שולם עד עכשיו</div><div class="v num">${ils(cm.paid)}</div><div class="s">${shareOf(cm.paid, cm.contract)} מההסכם</div></div>
       <div class="card stat"><div class="k">יתרה לתשלום</div><div class="v num">${ils(cm.left)}</div><div class="s">${shareOf(cm.left, cm.contract)} מההסכם</div></div>
       <div class="card stat accent"><div class="k">התשלום הבא</div><div class="v num">${cm.next ? ils(cm.next.amount) : '—'}</div><div class="s">${cm.next ? esc([nextNo, cm.next.name !== nextNo ? cm.next.name : '', payWhen(cm.next)].filter(Boolean).join(' · ')) : cm.ms.length ? 'כל התשלומים שולמו' : ''}</div></div>
@@ -307,6 +333,7 @@ function financeCasa() {
         ${additionsHtml(cm, false)}
       </article>
     </div>
+    ${designPaymentsCard(cm, false)}
 
     <article class="card card-pad" style="margin-top:14px">
       <div class="card-head"><h3>החשבוניות של קאסה פואבלו</h3>${casaInvoices().length ? `<span class="small muted">${casaInvoices().length} חשבוניות</span>` : ''}</div>

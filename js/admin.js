@@ -275,14 +275,18 @@ const JORGE_ACTIONS = ['details', 'payment', 'change', 'member'];
 // Payments are ticked as paid on the finance page; this editor sets up the plan itself.
 function milestones() { return Store.data.casaMilestones || (Store.data.casaMilestones = []); }
 
-function paymentPlanEditor({ fromContract = false } = {}) {
+// plan: 'casa' = the renovation contract, 'design' = architecture, design and supervision.
+function paymentPlanEditor({ fromContract = false, plan = 'casa' } = {}) {
   const p = Store.data.project;
-  let rows = milestones().map((m) => ({ ...m }));
+  const isD = plan === 'design';
+  const listKey = isD ? 'designMilestones' : 'casaMilestones';
+  const cKey = isD ? 'designContract' : 'contract';
+  let rows = (isD ? Store.data.designMilestones || [] : milestones()).map((m) => ({ ...m }));
   if (!rows.length) rows = [{}, {}, {}];
   // Amounts may be typed with commas or a shekel sign (480,000 / ₪480000): keep only the number.
   const toNum = (v) => Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || '';
   const fmtNum = (v) => (v ? Number(v).toLocaleString('en-US') : '');
-  let contract = Number(p.contract) || rows.reduce((s, r) => s + (Number(r.amount) || 0), 0) || '';
+  let contract = Number(p[cKey]) || rows.reduce((s, r) => s + (Number(r.amount) || 0), 0) || '';
   const pctOf = (amt) => (contract && amt ? Math.round(amt / contract * 1000) / 10 : '');
 
   const rowHtml = (r, i) => `
@@ -298,12 +302,13 @@ function paymentPlanEditor({ fromContract = false } = {}) {
     </div>`;
 
   openModal({
-    title: 'התשלומים לפי הסכם ההתקשרות',
+    title: isD ? 'תשלומי אדריכלות, עיצוב ופיקוח' : 'התשלומים לפי הסכם ההתקשרות',
     wide: true,
     body: `
       ${fromContract ? '<p class="small" style="margin-top:0"><b>ההסכם נשמר במסמכים.</b> עכשיו רושמים כאן את התשלומים שמופיעים בו. כל תשלום יופיע ללקוח בנפרד בעמוד הכספים, עם ריבוע לסימון כשהוא משולם.</p>'
         : '<p class="small ink-2" style="margin-top:0">כל תשלום מופיע ללקוח בנפרד בעמוד הכספים. אפשר לרשום אחוז מסכום ההסכם, והסכום יחושב לבד.</p>'}
-      <label class="field" style="max-width:280px"><span>סכום ההסכם (₪, כולל מע"מ)</span><input class="input num" type="text" inputmode="decimal" id="pp-contract" value="${fmtNum(contract)}"></label>
+      ${isD ? '<p class="small ink-2" style="margin-top:0">שכר הטרחה של קאסה פואבלו לאדריכלות, עיצוב ופיקוח, בנפרד מהשיפוץ. הלקוח רואה את התשלומים האלה בכרטיס נפרד בעמוד הכספים.</p>' : ''}
+      <label class="field" style="max-width:280px"><span>${isD ? 'סכום שכר הטרחה' : 'סכום ההסכם'} (₪, כולל מע"מ)</span><input class="input num" type="text" inputmode="decimal" id="pp-contract" value="${fmtNum(contract)}"></label>
       <div id="pp-rows"></div>
       <button class="link-btn" id="pp-add" style="margin-top:6px">${icon('plus')}הוספת תשלום</button>
       <div class="pp-total" id="pp-total"></div>`,
@@ -364,10 +369,10 @@ function paymentPlanEditor({ fromContract = false } = {}) {
           if (f) { f.classList.add('bad'); f.scrollIntoView({ block: 'center', behavior: 'smooth' }); f.focus({ preventScroll: true }); }
           return;
         }
-        Store.data.casaMilestones = list.map((r) => ({ name: r.name || r.when || `תשלום ${rows.indexOf(r) + 1}`, when: r.name ? r.when || '' : '', due: r.due || '', amount: Number(r.amount), paid: r.paid || null, invoice: r.invoice || '', ...(r.invoiceDoc ? { invoiceDoc: r.invoiceDoc } : {}) }));
+        Store.data[listKey] = list.map((r) => ({ name: r.name || r.when || `תשלום ${rows.indexOf(r) + 1}`, when: r.name ? r.when || '' : '', due: r.due || '', amount: Number(r.amount), paid: r.paid || null, invoice: r.invoice || '', ...(r.invoiceDoc ? { invoiceDoc: r.invoiceDoc } : {}) }));
         const proj = Store.data.project; // the project may have been reloaded while the window was open
-        proj.contract = Number(contract) || list.reduce((s, r) => s + Number(r.amount), 0);
-        Store.log(`עדכן את התשלומים לפי ההסכם: ${list.length} תשלומים, ${ils(proj.contract)}`, TEAM.pm.name);
+        proj[cKey] = Number(contract) || list.reduce((s, r) => s + Number(r.amount), 0);
+        Store.log(`עדכן את ${isD ? 'תשלומי האדריכלות, העיצוב והפיקוח' : 'התשלומים לפי ההסכם'}: ${list.length} תשלומים, ${ils(proj[cKey])}`, TEAM.pm.name);
         Store.save();
         closeModal();
         toast(list.length ? `נשמרו ${list.length} תשלומים` : 'התשלומים נמחקו');
@@ -387,7 +392,7 @@ function paymentsBoard() {
   openModal({
     title: 'תשלומים לפי ההסכם',
     wide: true,
-    body: cm.ms.length || cm.adds.length || cm.pending.length ? `
+    body: cm.ms.length || cm.adds.length || cm.pending.length || cm.design.ms.length ? `
       <dl class="pay-sum">
         <div><dt>סה״כ ההסכם</dt><dd class="num">${ils(cm.contract)}</dd></div>
         <div><dt>שולם עד עכשיו</dt><dd class="num">${ils(cm.paid)} <span>${shareOf(cm.paid, cm.contract)}</span></dd></div>
@@ -397,14 +402,18 @@ function paymentsBoard() {
       <p class="form-hint">לוחצים על הריבוע כשתשלום מתקבל. הלקוח רואה אותו מסומן כשולם בעמוד הכספים.</p>
       <h3 style="margin:22px 0 10px">תוספות ושינויים</h3>
       ${additionsHtml(cm, true)}
+      <div class="split" style="margin:22px 0 10px;align-items:center"><h3 style="margin:0">אדריכלות, עיצוב ופיקוח</h3><button class="btn btn-sm btn-ghost" id="pb-design">${icon('edit')}עריכת תשלומי התכנון</button></div>
+      ${designPaymentsHtml(cm, true)}
       <h3 style="margin:22px 0 10px">חשבוניות ללקוח</h3>
       ${invoicesHtml(true)}`
       : '<div class="empty">עוד לא הוזנו התשלומים מההסכם. לוחצים "עריכת התשלומים", או מעלים את ההסכם ב"העלאת מסמך" בקטגוריה "הסכם התקשרות".</div>',
-    foot: `<button class="btn btn-primary" id="pb-edit">${icon('edit')}${cm.ms.length ? 'עריכת התשלומים' : 'הזנת התשלומים מההסכם'}</button><button class="btn btn-ghost" id="pb-inv">${icon('receipt')}העלאת חשבונית</button><button class="btn btn-ghost" data-close>סגירה</button>`,
+    foot: `<button class="btn btn-primary" id="pb-edit">${icon('edit')}${cm.ms.length ? 'עריכת התשלומים' : 'הזנת התשלומים מההסכם'}</button>${cm.ms.length || cm.adds.length || cm.pending.length || cm.design.ms.length ? '' : `<button class="btn btn-ghost" id="pb-design">${icon('plus')}תשלומי אדריכלות, עיצוב ופיקוח</button>`}<button class="btn btn-ghost" id="pb-inv">${icon('receipt')}העלאת חשבונית</button><button class="btn btn-ghost" data-close>סגירה</button>`,
     onOpen(el) {
       el.querySelectorAll('[data-paycheck]').forEach((b) => (b.onclick = () => togglePaid(b.dataset.paycheck, reopen)));
       el.querySelectorAll('[data-addpay]').forEach((b) => (b.onclick = () => { closeModal(); additionPaymentsForm(b.dataset.addpay, () => { App.render(); paymentsBoard(); }); }));
       el.querySelector('#pb-edit').onclick = () => { closeModal(); paymentPlanEditor(); };
+      const pbd = el.querySelector('#pb-design');
+      if (pbd) pbd.onclick = () => { closeModal(); paymentPlanEditor({ plan: 'design' }); };
       // the invoice form replaces this window; when it is saved, this window opens again with the change
       bindInvoices(el, reopen);
       el.querySelectorAll('[data-invadd]').forEach((b) => (b.onclick = () => { closeModal(); invoiceForm({ keys: [b.dataset.invadd], after: reopen }); }));
@@ -1110,6 +1119,7 @@ Pages['bo-new'] = (q) => { const L = leadFor(q) || {}; return (!isJorge() ? { ti
         <datalist id="team-names">${STAFF_PICK.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
         <label class="field"><span>סוג הפרויקט</span><select class="input" name="ptype">${PROJECT_TYPES.map((t) => `<option ${t === L.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
         <label class="field"><span>סכום השיפוץ (₪) כולל מע"מ</span><input class="input num" type="text" name="amount" inputmode="decimal" data-money value="${esc(moneyFmt(L.amount))}"></label>
+        <label class="field"><span>אדריכלות, עיצוב ופיקוח (₪) כולל מע"מ</span><input class="input num" type="text" name="design" inputmode="decimal" data-money placeholder="אם קאסה פואבלו מתכננת"></label>
         <label class="field"><span>תאריך התחלה</span><input class="input" type="date" name="start" value="${L.start_month ? L.start_month + '-01' : TODAY}"></label>
         <label class="field"><span>תאריך יעד</span><input class="input" type="date" name="end" value="${L.start_month && L.duration_months ? (() => { const [y, m] = L.start_month.split('-').map(Number); const d = new Date(y, m - 1 + Number(L.duration_months), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })() : ''}"></label>
         <label class="field"><span>תקציב כולל של המשפחה (לא חובה)</span><input class="input num" type="text" name="budget" inputmode="decimal" data-money></label>
@@ -1120,18 +1130,43 @@ Pages['bo-new'] = (q) => { const L = leadFor(q) || {}; return (!isJorge() ? { ti
       <div class="row-actions"><button class="btn btn-primary" type="submit">${icon('check')}יצירת הפרויקט</button><a class="btn btn-ghost" href="#/bo-home">ביטול</a></div>
     </form>`,
   mount(root) {
-    root.querySelector('#np').onsubmit = async (e) => {
+    // Everything typed is kept in this browser until the project is created, so a failed save loses nothing.
+    const form = root.querySelector('#np');
+    const DRAFT = 'casa-new-project-draft' + (L.id ? '-' + L.id : '');
+    try {
+      const saved = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+      if (saved) {
+        Object.entries(saved).forEach(([k, v]) => { const inp = form.elements[k]; if (!inp || inp.type === 'file') return; if (inp.type === 'checkbox') inp.checked = !!v; else inp.value = v; });
+        form.insertAdjacentHTML('afterbegin', '<p class="form-hint" style="margin-top:0">שוחזרו הפרטים שהוזנו קודם ולא נשמרו.</p>');
+      }
+    } catch (e) { /* no draft */ }
+    const keep = () => {
+      const o = {};
+      [...form.elements].forEach((inp) => { if (!inp.name || inp.type === 'file') return; o[inp.name] = inp.type === 'checkbox' ? inp.checked : inp.value; });
+      try { localStorage.setItem(DRAFT, JSON.stringify(o)); } catch (e) { /* ignore */ }
+    };
+    form.addEventListener('input', keep);
+    form.addEventListener('change', keep);
+    form.onsubmit = async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
       if (!f.get('name') || !f.get('family')) return;
+      keep();
       if (Store.live) {
         const btn = e.target.querySelector('[type=submit]');
         btn.disabled = true;
+        const label = btn.innerHTML;
+        btn.textContent = 'יוצר את הפרויקט…';
         try {
           const pid = await createLiveProject(f);
+          try { localStorage.removeItem(DRAFT); } catch (e2) { /* ignore */ }
           if (L.id) await Leads.save({ ...L, status: 'won', project_id: pid }).catch(() => {});
           App.go('bo-project');
-        } catch (ex) { btn.disabled = false; toast('יצירת הפרויקט נכשלה: ' + ex.message); }
+        } catch (ex) {
+          btn.disabled = false;
+          btn.innerHTML = label;
+          openModal({ title: 'הפרויקט לא נוצר', body: `<p style="margin-top:0">השרת לא הצליח לשמור את הפרויקט (${esc(ex.message || 'אין תשובה')}).</p><p class="ink-2">כל הפרטים שהזנת נשמרו בטופס. אפשר לנסות שוב עכשיו, או מאוחר יותר. הם יחכו כאן.</p>`, foot: '<button class="btn btn-primary" data-close>הבנתי</button>' });
+        }
         return;
       }
       Store.data.portfolio.push({ id: 'p' + Date.now(), name: f.get('name'), client: `משפחת ${f.get('family')}`, city: (f.get('address') || '').split(',').pop().trim() || '—', pm: f.get('pm'), stage: 'אפיון ופרוגרמה', progress: 0, openTasks: 0, pendingApprovals: 0, schedule: 'ok', alerts: 0, img: 'assets/img/t-102.jpg' });
@@ -1160,6 +1195,7 @@ async function createLiveProject(f) {
   });
   data.project.type = f.get('ptype') || '';
   data.project.contract = moneyNum(f.get('amount'));
+  data.project.designContract = moneyNum(f.get('design'));
   const pid = await Live.createProject(data);
   await Live.open(pid);
   const img = f.get('img');

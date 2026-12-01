@@ -903,7 +903,7 @@ Pages.documents = (q) => {
         const doc = d.documents.find((x) => x.id === b.dataset.ddel);
         d.documents = d.documents.filter((x) => x !== doc);
         // a deleted invoice no longer shows next to the payments it covered
-        [...(d.casaMilestones || []), ...(d.changes || [])].forEach((it) => { if (it.invoiceDoc === doc.id) delete it.invoiceDoc; });
+        [...(d.casaMilestones || []), ...(d.designMilestones || []), ...(d.changes || [])].forEach((it) => { if (it.invoiceDoc === doc.id) delete it.invoiceDoc; });
         Store.log(`מחק מסמך: ${doc.title}`);
         Store.save();
         App.render();
