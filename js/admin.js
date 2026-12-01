@@ -799,16 +799,35 @@ const ACTIONS = {
       }); },
     });
   },
+  // An approval for a plan, or any other request written freely (a project with no plans yet has only the free text).
   approval() {
-    const plans = Store.data.plans.filter((p) => p.status !== 'pending');
+    const plans = (Store.data.plans || []).filter((p) => p.status !== 'pending');
     formModal({
       title: 'בקשת אישור מהלקוח',
       fields: [
-        { id: 'id', label: 'מה צריך לאשר', type: 'select', options: plans.map((p) => [p.id, `${p.title} V${p.versions[0].v}`]) },
+        ...(plans.length ? [{ id: 'id', label: 'מה צריך לאשר', type: 'select', options: [['__free', 'בקשה אחרת (כותבים בעצמכם)'], ...plans.map((p) => [p.id, `תכנית: ${p.title} V${p.versions[0].v}`])] }] : []),
+        { id: 'title', label: plans.length ? 'נוסח הבקשה' : 'מה צריך לאשר', placeholder: 'למשל: אישור לוח הזמנים המעודכן' },
         { id: 'sub', label: 'הסבר קצר ללקוח', placeholder: 'למשל: נדרש לפני הזמנת גופי התאורה' },
       ],
       submit: 'שליחת בקשה',
+      validate(v) { if ((!v.id || v.id === '__free') && !v.title) return 'צריך לכתוב מה הלקוח צריך לאשר.'; },
+      onOpen(el) {
+        const sel = el.querySelector('[name="id"]');
+        if (!sel) return;
+        const box = el.querySelector('[name="title"]').closest('.field');
+        const sync = () => { box.hidden = sel.value !== '__free'; };
+        sel.onchange = sync;
+        sync();
+      },
       onSave(v) {
+        if (!v.id || v.id === '__free') {
+          Store.data.tasks = Store.data.tasks || [];
+          Store.data.tasks.unshift({ id: 'k' + Date.now(), type: 'approval', title: v.title, sub: v.sub || `נשלח ${fmtDateShort(TODAY)}`, ref: { page: 'tasks' }, level: 'red', done: false });
+          Store.log(`ביקש אישור: ${v.title}`, TEAM.pm.name);
+          Store.notify(`נדרש אישורך: ${v.title}`, 'tasks');
+          Store.save();
+          return 'הבקשה נשלחה ללקוח';
+        }
         const p = Store.data.plans.find((x) => x.id === v.id);
         p.status = 'pending';
         Store.data.tasks.unshift({ id: 'k' + Date.now(), type: 'approval', title: `אישור ${p.title} V${p.versions[0].v}`, sub: v.sub || `נשלח ${fmtDateShort(TODAY)}`, ref: { page: 'plans', id: p.id }, level: 'red', done: false });

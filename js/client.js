@@ -85,6 +85,30 @@ function openTaskRef(t) {
   if (t.ref.page === 'plans') return t.ref.id === 'pl14' ? openPlan(t.ref.id) : approvePlanFlow(t.ref.id);
   if (t.ref.page === 'change') return approveChangeFlow(t.ref.id);
   if (t.ref.page === 'materials') return openMaterial(t.ref.id);
+  taskDoneFlow(t);
+}
+
+// A request written freely by the team (or a task for the family): the family approves it, or marks it done.
+function taskDoneFlow(t) {
+  const appr = t.type === 'approval';
+  openModal({
+    title: t.title,
+    body: `${t.sub ? `<p class="ink-2" style="margin-top:0">${esc(t.sub)}</p>` : ''}
+      <label class="field" style="margin-top:14px"><span>הערה לצוות (לא חובה)</span><textarea class="input" id="td-note"></textarea></label>`,
+    foot: `<button class="btn btn-primary" id="td-yes">${icon('check')}${appr ? 'מאשר/ת' : 'סימון כבוצע'}</button><button class="btn btn-ghost" data-close>סגירה</button>`,
+    onOpen(el) {
+      el.querySelector('#td-yes').onclick = () => {
+        const note = el.querySelector('#td-note').value.trim();
+        t.done = true;
+        t.doneAt = TODAY;
+        Store.log(`${appr ? 'אישר' : 'סימן כבוצע'}: ${t.title}${note ? ` (הערה: ${note})` : ''}`);
+        Store.save();
+        closeModal();
+        toast(appr ? 'האישור נשמר' : 'סומן כבוצע');
+        App.render();
+      };
+    },
+  });
 }
 
 // Full-screen photo viewer with previous / next across a set of photos.
