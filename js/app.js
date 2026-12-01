@@ -58,7 +58,7 @@ const App = {
 
     const r = this.parse();
     const staff = this.isStaffView();
-    document.body.className = (staff ? '' : 'theme-navy') + (window.CASA_SHOWCASE ? ' showcase' : '');
+    document.body.className = (staff ? '' : clientTheme() === 'light' ? 'theme-light' : 'theme-navy') + (window.CASA_SHOWCASE ? ' showcase' : '');
     const allowed = staff ? STAFF_NAV.map((n) => n[0]) : [...CLIENT_NAV, ...CLIENT_EXTRA].map((n) => n[0]);
     let page = r.page;
     if (!allowed.includes(page) || !Pages[page]) page = staff ? 'bo-home' : 'home';
@@ -287,7 +287,37 @@ function navLink([page, ic, label], current, count) {
 
 // Typographic stand-in for the logo on dark backgrounds (the site PNG has a white background).
 function wordmark(size = '') {
-  return `<a class="wordmark ${size}" href="#/home" aria-label="Casa Pueblo – הבית שלי"><img class="logo-img" src="assets/img/logo-light.png" alt="Casa Pueblo"><span class="sub">הבית שלי</span></a>`;
+  const logo = document.body.classList.contains('theme-light') ? 'logo.png' : 'logo-light.png';
+  return `<a class="wordmark ${size}" href="#/home" aria-label="Casa Pueblo – הבית שלי"><img class="logo-img" src="assets/img/${logo}" alt="Casa Pueblo"><span class="sub">הבית שלי</span></a>`;
+}
+
+// A client can switch his own screen to a light background. Only for him: it is kept on his user
+// (Supabase user metadata, so it follows him to every device); in the demo, in this browser.
+// The team always sees the company's navy, also in "צפייה כלקוח".
+function clientTheme() {
+  if (staffMode()) return 'navy';
+  if (Store.live) return (Live.user && Live.user.theme) || 'navy';
+  try { return localStorage.getItem('casa-client-theme') || 'navy'; } catch (e) { return 'navy'; }
+}
+function themeButton() {
+  if (staffMode()) return '';
+  const light = clientTheme() === 'light';
+  const label = light ? 'רקע כהה (צבעי החברה)' : 'רקע בהיר';
+  return `<button class="icon-btn" id="theme-toggle" aria-label="${label}" title="${label}">${icon(light ? 'moon' : 'sun')}</button>`;
+}
+async function toggleClientTheme() {
+  const next = clientTheme() === 'light' ? 'navy' : 'light';
+  if (Store.live) {
+    const before = Live.user.theme;
+    Live.user.theme = next;
+    App.render();
+    try { await Live.setTheme(next); }
+    catch (e) { Live.user.theme = before; App.render(); toast('לא הצלחנו לשמור את הבחירה. נסו שוב.'); return; }
+  } else {
+    try { localStorage.setItem('casa-client-theme', next); } catch (e) {}
+    App.render();
+  }
+  toast(next === 'light' ? 'עברנו לרקע בהיר' : 'חזרנו לרקע הכהה');
 }
 
 function navMode() { return (Store.session && Store.session.nav) || 'tabs'; }
@@ -314,6 +344,7 @@ function clientMasthead(page, unread, tasks, staffSession) {
       <span class="spacer"></span>
       <button class="icon-btn" id="open-search" aria-label="חיפוש">${icon('search')}</button>
       <a class="icon-btn" href="#/notifications" aria-label="התראות${unread ? `, ${unread} חדשות` : ''}">${icon('bell')}${unread ? `<span class="badge-dot">${unread}</span>` : ''}</a>
+      ${themeButton()}
       <button class="icon-btn" id="nav-mode" aria-label="תפריט צד במקום טאבים" title="תפריט צד במקום טאבים">${icon('sidebar')}</button>
       ${staffSession ? `<button class="icon-btn" id="switch-view" aria-label="חזרה ל-Back Office" title="חזרה ל-Back Office">${icon('grid')}</button>` : ''}
       <div class="who"><span class="avatar">${initials(currentUserName())}</span><span>${esc(currentUserName())}</span></div>
@@ -393,6 +424,7 @@ function shellView(page, view, staff) {
         ${staffSession && !staff ? '<span class="bo-banner">תצוגת לקוח</span>' : ''}
         <span class="spacer"></span>
         <button class="icon-btn" id="open-search" aria-label="חיפוש">${icon('search')}</button>
+        ${staff ? '' : themeButton()}
         ${staff ? '' : `<a class="icon-btn" href="#/notifications" aria-label="התראות${unread ? `, ${unread} חדשות` : ''}">${icon('bell')}${unread ? `<span class="badge-dot">${unread}</span>` : ''}</a>`}
         <div class="who"><span class="avatar ${staff ? 'navy' : ''}">${initials(who)}</span><span>${esc(who)}</span></div>
         ${Store.live ? `<button class="icon-btn" id="set-pass" aria-label="סיסמה" title="בחירת סיסמה">${icon('key')}</button>` : ''}
@@ -427,6 +459,8 @@ function bindShell(app) {
   const sp = app.querySelector('#set-pass');
   if (sp) sp.onclick = () => passwordModal();
   app.querySelector('#open-search').onclick = openSearch;
+  const tt = app.querySelector('#theme-toggle');
+  if (tt) tt.onclick = toggleClientTheme;
   const nm = app.querySelector('#nav-mode');
   if (nm) nm.onclick = () => {
     Store.session.nav = navMode() === 'tabs' ? 'side' : 'tabs';

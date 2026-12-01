@@ -611,3 +611,38 @@ body.theme-navy { overflow-x: clip; }
 @media (max-width: 640px) { .showcase-bar .sc-long { display: none; } }
 .showcase #logout { display: none !important; }
 .sc-list { margin: 0 0 14px; padding-inline-start: 20px; line-height: 1.8; }
+
+/* ==========================================================================
+   Light background, chosen by the client himself (sun / moon button in the top bar).
+   <body class="theme-light">: the base light styles plus the client-area pieces above, re-coloured.
+   ========================================================================== */
+.theme-light {
+  --bg: #f5f0e8;
+  --bg-2: #efe8dc;
+  --card-2: #f8f3ea;
+  --gold: #9b6f36;
+  --gold-2: #7f5a2a;
+  background: var(--bg);
+  color: var(--ink);
+}
+body.theme-light { overflow-x: clip; }
+.theme-light .masthead { background: rgba(245, 240, 232, .92); }
+.theme-light .navtabs-wrap .fade.r { background: linear-gradient(270deg, rgba(245, 240, 232, .98), transparent); }
+.theme-light .navtabs-wrap .fade.l { background: linear-gradient(90deg, rgba(245, 240, 232, .98), transparent); }
+.theme-light .navtabs-wrap .nudge { background: var(--card); }
+.theme-light .wordmark .sub { color: var(--terra); }
+.theme-light .page-head h1,
+.theme-light .section-title h2,
+.theme-light .card h3,
+.theme-light .space-group h2 { font-family: var(--serif); font-weight: 400; color: var(--navy); }
+.theme-light .weekly { background: var(--card); border-color: var(--line-2); box-shadow: var(--shadow); }
+.theme-light .weekly .copy::before { color: rgba(155, 111, 54, .12); }
+.theme-light .weekly h2 { color: var(--navy); }
+.theme-light .weekly blockquote, .theme-light .wk-list li { color: var(--ink); }
+.theme-light .about-tile:hover { background: var(--card); }
+.theme-light .lux-hero::after {
+  background:
+    linear-gradient(180deg, rgba(12, 23, 42, .55) 0%, rgba(12, 23, 42, 0) 26%),
+    linear-gradient(0deg, rgba(12, 23, 42, .92) 0%, rgba(12, 23, 42, .7) 22%, rgba(12, 23, 42, .15) 62%, rgba(12, 23, 42, 0) 80%);
+}
+.theme-light .wordmark .logo-img { mix-blend-mode: multiply; }

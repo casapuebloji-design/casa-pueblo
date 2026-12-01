@@ -28,7 +28,7 @@ const Live = {
     if (!data.session) return false;
     const u = data.session.user;
     const { data: prof } = await this.sb.from('profiles').select('is_staff, is_admin, full_name').eq('id', u.id).maybeSingle();
-    this.user = { id: u.id, email: u.email, name: (prof && prof.full_name) || u.email.split('@')[0], staff: !!(prof && prof.is_staff), admin: !!(prof && prof.is_admin) };
+    this.user = { id: u.id, email: u.email, name: (prof && prof.full_name) || u.email.split('@')[0], staff: !!(prof && prof.is_staff), admin: !!(prof && prof.is_admin), theme: (u.user_metadata && u.user_metadata.theme) || '' };
     const { data: roles } = await this.sb.rpc('my_roles');
     this.roles = Object.fromEntries((roles || []).map((r) => [r.project_id, r.role]));
     await this.loadRows();
@@ -79,6 +79,12 @@ const Live = {
   // Sets (or changes) the signed-in user's password, so next time they can sign in without an email link.
   async setPassword(password) {
     const { error } = await this.sb.auth.updateUser({ password });
+    if (error) throw error;
+  },
+
+  // The client's own background choice ('light' / 'navy'), kept on his user.
+  async setTheme(theme) {
+    const { error } = await this.sb.auth.updateUser({ data: { theme } });
     if (error) throw error;
   },
 
