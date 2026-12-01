@@ -76,10 +76,16 @@ function casaModel(d) {
   const pending = (d.changes || []).filter((c) => c.status !== 'approved');
   const addTotal = sum(adds);
   const addPaid = adds.reduce((s, c) => s + addPaidSum(c), 0);
+  // Architecture, design and supervision: Casa Pueblo's second fee, with its own staged payments.
+  const dms = d.designMilestones || [];
+  const dContract = sum(dms) || Number(d.project.designContract) || 0;
+  const dPaid = sum(dms.filter((m) => m.paid));
+  const design = { ms: dms, contract: dContract, paid: dPaid, left: dContract - dPaid, next: dms.find((m) => !m.paid) };
   return {
     ms, contract, total: contract, paid, left: contract - paid, next,
     adds, pending, addTotal, addPaid, addLeft: addTotal - addPaid, approvedChanges: addTotal,
-    grand: contract + addTotal,
+    design,
+    grand: contract + addTotal + dContract,
   };
 }
 
@@ -90,7 +96,7 @@ function forecastModel(d) {
   const oTotal = others.reduce((s, e) => s + e.total, 0);
   const oPaid = others.reduce((s, e) => s + e.paid, 0);
   const grand = cm.grand + oTotal;
-  const paidAll = cm.paid + cm.addPaid + oPaid;
+  const paidAll = cm.paid + cm.addPaid + cm.design.paid + oPaid;
   return { cm, others, oTotal, oPaid, grand, paidAll, leftAll: grand - paidAll };
 }
 

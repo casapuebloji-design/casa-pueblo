@@ -86,7 +86,8 @@ function weeklyDraft(d, friday) {
     ...d.timeline.filter((s) => ['start', 'active', 'delay'].includes(s.status)).map((s) => `ממשיכים ב${s.name}${s.note ? ` (${s.note.split('.')[0]})` : ''}`),
     ...d.timeline.filter((s) => s.next && s.status === 'future').map((s) => `בהמשך: ${s.name}`),
     ...d.tasks.filter((t) => !t.done && t.type === 'approval').map((t) => `מחכה לאישור שלכם: ${t.title.replace(/^אישור /, '')}`),
-    ...d.casaMilestones.filter((m) => !m.paid && soon(m.due)).map((m) => `תשלום "${m.name}" ב־${fmtDateShort(m.due)}`),
+    ...(d.casaMilestones || []).filter((m) => !m.paid && soon(m.due)).map((m) => `תשלום "${m.name}" ב־${fmtDateShort(m.due)}`),
+    ...(d.designMilestones || []).filter((m) => !m.paid && soon(m.due)).map((m) => `תשלום תכנון ופיקוח "${m.name}" ב־${fmtDateShort(m.due)}`),
   ];
   return { done: [...new Set(done)].slice(0, 12), next: [...new Set(next)].slice(0, 8), photos: weekPhotos(d, friday) };
 }
