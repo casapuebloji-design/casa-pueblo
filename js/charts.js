@@ -8,7 +8,7 @@ function financeModel(d) {
   const commit = exps.reduce((s, e) => s + e.total, 0);
   const paid = exps.reduce((s, e) => s + e.paid, 0);
 
-  const catNames = BUDGET_CATEGORIES.filter((c) => d.categoryBudgets[c] || exps.some((e) => e.cat === c));
+  const catNames = [...new Set([...BUDGET_CATEGORIES, ...Object.keys(d.categoryBudgets || {}), ...exps.map((e) => e.cat)])].filter((c) => c && (d.categoryBudgets[c] || exps.some((e) => e.cat === c)));
   const cats = catNames.map((c) => {
     const list = exps.filter((e) => e.cat === c);
     const b = d.categoryBudgets[c] || 0;

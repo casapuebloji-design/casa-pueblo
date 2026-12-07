@@ -373,7 +373,7 @@ Pages.project = () => {
 // Execution status of a plan: only Jorge (plan approver) sets it.
 const EXEC_STATUS = { approved: ['green', 'מאושר לביצוע'], draft: ['gray', 'טיוטה'] };
 function execPill(p) { const s = EXEC_STATUS[p.exec || 'draft']; return pill(s[0], s[1]); }
-function planCategories(d) { return [...PLAN_CATEGORIES, ...(d.planCategories || []).filter((c) => !PLAN_CATEGORIES.includes(c))]; }
+function planCategories(d) { return catList('plan', d); }
 
 function setPlanExec(plan, exec) {
   plan.exec = exec;
@@ -417,7 +417,7 @@ function openPlan(id, vi = 0) {
       </ul>`,
     foot: `${current && plan.status === 'pending' ? `<button class="btn btn-primary" id="pv-approve">${icon('check')}לאישור התכנית</button>` : ''}
       ${current && plan.status === 'pending' && staffMode() ? `<button class="btn btn-ghost" id="pv-unask">ביטול בקשת האישור</button>` : ''}
-      ${current && staffMode() ? `<button class="btn btn-ghost" id="pv-retire">הוחלפה</button>` : ''}
+      ${current && staffMode() ? `<button class="btn btn-ghost" id="pv-edit">${icon('edit')}עריכת שם וקטגוריה</button><button class="btn btn-ghost" id="pv-retire">הוחלפה</button>` : ''}
       ${plan.outdated && staffMode() ? `<button class="btn btn-ghost" id="pv-restore">החזרה ל"הכי מעודכן"</button>` : ''}
       ${shareButtons()}
       <button class="btn btn-ghost" id="pv-dl">${icon('download')}הורדה</button>`,
@@ -431,6 +431,8 @@ function openPlan(id, vi = 0) {
         if (t) cancelApproval(t.id); else { plan.status = 'new'; Store.log(`ביטל את בקשת האישור ל-${plan.title}`); Store.save(); }
         closeModal(); toast('בקשת האישור בוטלה'); App.render();
       };
+      const pe = el.querySelector('#pv-edit');
+      if (pe) pe.onclick = () => { closeModal(); editPlanForm(id); };
       const rt = el.querySelector('#pv-retire');
       if (rt) rt.onclick = () => { closeModal(); retirePlanFlow(id); };
       const rs = el.querySelector('#pv-restore');
@@ -457,6 +459,30 @@ function planPreview(v) {
   return '';
 }
 
+// Fix a plan's name or move it to another category (the current version takes the new name too).
+function editPlanForm(id) {
+  const p = Store.data.plans.find((x) => x.id === id);
+  if (!p) return;
+  formModal({
+    title: 'עריכת תכנית',
+    fields: [
+      { id: 'title', label: 'שם התכנית', value: p.title, required: true },
+      { id: 'cat', label: 'קטגוריה', type: 'select', options: planCategories(Store.data), value: p.cat, addCat: 'plan' },
+    ],
+    onSave(v) {
+      const cur = Store.data.plans.find((x) => x.id === id);
+      if (!cur) return 'התכנית לא נמצאה';
+      const before = cur.title;
+      cur.title = v.title;
+      if (cur.versions[0]) cur.versions[0].title = v.title;
+      cur.cat = v.cat;
+      Store.log(`ערך תכנית: ${before}${before !== v.title ? ` ← ${v.title}` : ''} (${v.cat})`);
+      Store.save();
+      return 'התכנית עודכנה';
+    },
+  });
+}
+
 function addPlanCategoryFlow() {
   openModal({
     title: 'קטגוריית תכניות חדשה',
@@ -464,13 +490,12 @@ function addPlanCategoryFlow() {
     foot: `<button class="btn btn-primary" id="pc-save">${icon('plus')}הוספה</button>`,
     onOpen(el) {
       setTimeout(() => el.querySelector('#pc-name').focus(), 50);
-      el.querySelector('#pc-save').onclick = () => {
+      el.querySelector('#pc-save').onclick = async (ev) => {
         const name = el.querySelector('#pc-name').value.trim();
         if (!name) return;
-        const d = Store.data;
-        if (planCategories(d).includes(name)) return toast('הקטגוריה כבר קיימת');
-        d.planCategories = [...(d.planCategories || []), name];
-        Store.log(`הוסיף קטגוריית תכניות: ${name}`);
+        if (planCategories(Store.data).includes(name)) return toast('הקטגוריה כבר קיימת');
+        ev.target.disabled = true;
+        try { await addCategory('plan', name); } catch (e) { ev.target.disabled = false; return toast('הקטגוריה לא נשמרה: ' + e.message); }
         Store.save();
         closeModal();
         App.go('plans', { cat: name });
@@ -508,7 +533,7 @@ Pages.plans = (q) => {
       <div class="chips" role="group" aria-label="סינון לפי קטגוריה">
         <button class="chip chip-latest" aria-pressed="${cat === 'latest'}" data-cat="latest">${icon('check', 'xs')}הכי מעודכן<span class="n">${nCur(d.plans)}</span></button>
         ${cats.map((c) => `<button class="chip" aria-pressed="${c === cat}" data-cat="${esc(c)}">${esc(c)}<span class="n">${nCur(d.plans.filter((p) => p.cat === c))}</span></button>`).join('')}
-        <button class="chip" id="pc-add">${icon('plus', 'xs')} קטגוריה</button>
+        ${canAddCats() ? `<button class="chip" id="pc-add">${icon('plus', 'xs')} קטגוריה</button>` : ''}
       </div>
       ${oneCat ? (() => { const inC = d.plans.filter((p) => p.cat === cat); return `<div class="seg pl-sub" role="group" aria-label="בתוך הקטגוריה">
         <button aria-pressed="${sub === 'cur'}" data-sub="cur">מעודכן ביותר · ${nCur(inC)}</button>
@@ -548,7 +573,8 @@ Pages.plans = (q) => {
       root.querySelectorAll('[data-restore]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); restorePlan(b.dataset.restore); }));
       root.querySelectorAll('[data-old]').forEach((r) => (r.onclick = (e) => { if (!e.target.closest('[data-restore]')) openPlan(r.dataset.old, +r.dataset.i); }));
       root.querySelectorAll('[data-approve]').forEach((b) => (b.onclick = () => approvePlanFlow(b.dataset.approve)));
-      root.querySelector('#pc-add').onclick = addPlanCategoryFlow;
+      const pca = root.querySelector('#pc-add');
+      if (pca) pca.onclick = addPlanCategoryFlow;
       root.querySelector('#pl-up').onclick = () => ACTIONS.plan(oneCat ? cat : undefined);
       const pv = root.querySelector('#pl-ver');
       if (pv) pv.onclick = () => ACTIONS.version();
@@ -650,14 +676,15 @@ function openMaterial(id) {
 function materialForm(m = null, focus = '') {
   const d = Store.data;
   const v = m || { name: '', space: SPACES[0], cat: BUDGET_CATEGORIES[0], status: 'נבחר' };
+  const withCur = (kind, val) => [...new Set([...catList(kind), ...(val ? [val] : [])])];
   const inp = (id, label, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input class="input" name="${id}" type="${type}" value="${esc(v[id] || '')}" ${extra}></label>`;
   const sel = (id, label, opts) => `<label class="field"><span>${label}</span><select class="input" name="${id}">${opts.map((o) => `<option ${o === v[id] ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
   openModal({
     title: m ? `עריכה: ${m.name}` : 'הוספת חומר ו/או מוצר',
     wide: true,
     body: `<form id="mf" class="form-grid two">
-      ${inp('name', 'שם הפריט')}${sel('space', 'חלל', SPACES)}
-      ${sel('cat', 'קטגוריה', BUDGET_CATEGORIES)}${sel('status', 'סטטוס', Object.keys(MATERIAL_STATUS))}
+      ${inp('name', 'שם הפריט')}${catSelectHtml('space', 'space', 'חלל', v.space, withCur('space', v.space))}
+      ${catSelectHtml('budget', 'cat', 'קטגוריה', v.cat, withCur('budget', v.cat))}${sel('status', 'סטטוס', Object.keys(MATERIAL_STATUS))}
       ${inp('maker', 'יצרן')}${inp('model', 'דגם')}
       ${inp('color', 'גוון')}${inp('supplier', 'ספק')}
       ${inp('price', 'מחיר (לא חובה)', 'number', 'inputmode="numeric"')}${inp('warrantyUntil', 'אחריות עד (למוצרים שנרכשו)', 'date')}
@@ -670,11 +697,15 @@ function materialForm(m = null, focus = '') {
     foot: `<button class="btn btn-primary" id="mf-save">${icon('check')}שמירה</button><button class="btn btn-ghost" data-close>ביטול</button>`,
     onOpen(el) {
       if (focus) setTimeout(() => el.querySelector(`[name="${focus}"]`).focus(), 50);
+      wireCatSelects(el);
       el.querySelector('#mf-save').onclick = async (ev) => {
         const f = new FormData(el.querySelector('#mf'));
         const name = String(f.get('name') || '').trim();
         if (!name) { el.querySelector('#mf-err').textContent = 'צריך שם לפריט'; return; }
+        for (const k of ['space', 'cat']) if (f.get(k) === '__new' && !String(f.get(k + '__new') || '').trim()) { el.querySelector('#mf-err').textContent = 'צריך לכתוב את שם הקטגוריה החדשה'; return; }
         ev.target.disabled = true;
+        try { f.set('space', await readCatSelect(el, 'space')); f.set('cat', await readCatSelect(el, 'cat')); }
+        catch (e) { ev.target.disabled = false; el.querySelector('#mf-err').textContent = 'הקטגוריה החדשה לא נשמרה: ' + e.message; return; }
         const target = m || { id: 'm' + Date.now(), unit: '', link: '', swatch: '#d8cfc0' };
         ['name', 'space', 'cat', 'status', 'maker', 'model', 'color', 'supplier', 'warrantyUntil', 'contactName', 'contactPhone', 'notes'].forEach((k) => (target[k] = String(f.get(k) || '').trim()));
         target.price = Number(f.get('price')) || null;
@@ -703,7 +734,7 @@ Pages.materials = (q) => {
   const d = Store.data;
   const by = q.by === 'cat' ? 'cat' : 'space';
   const groups = by === 'space'
-    ? SPACES.filter((s) => d.materials.some((m) => m.space === s))
+    ? [...new Set([...catList('space'), ...d.materials.map((m) => m.space)])].filter((s) => d.materials.some((m) => m.space === s))
     : [...new Set(d.materials.map((m) => m.cat))];
   return {
     title: 'חומרים ובחירות',
@@ -836,7 +867,7 @@ Pages.photos = (q) => {
           <h3>${esc(u.title)}</h3>
           ${u.desc ? `<p>${esc(u.desc)}</p>` : ''}
           ${(u.log || []).filter((e) => e.text).map((e) => `<p class="jlog"><span class="jlog-d">${fmtDateShort(e.date)}</span>${esc(e.text)}</p>`).join('')}
-          ${staffMode() ? `<div class="jentry-actions"><button class="link-btn small" data-addph="${esc(u.id)}">${icon('plus')}הוספת תמונות וטקסט</button><button class="link-btn small" data-edtxt="${esc(u.id)}">${icon('edit')}עריכת הטקסטים</button></div>` : ''}
+          ${staffMode() ? `<div class="jentry-actions"><button class="link-btn small" data-addph="${esc(u.id)}">${icon('plus')}הוספת תמונות וטקסט</button><button class="link-btn small" data-edtxt="${esc(u.id)}">${icon('edit')}עריכת כותרת, שלבים וטקסט</button></div>` : ''}
           <div class="mosaic" data-n="${Math.min(u.photos.length, 5)}">${u.photos.map((src) => tile(u, src)).join('')}</div>
         </div>
       </article>`;
@@ -910,7 +941,7 @@ Pages.documents = (q) => {
         ${list.map((x) => `<li class="row">
           ${fileIco(x.type)}
           <div class="main-col"><div class="title">${esc(x.title)}</div><div class="sub">${esc(x.cat)} · ${fmtDate(x.date)} · ${x.size}${x.expense ? ' · מקושר להוצאה' : ''}${x.cat === INV_CAT && invoicePays(x).length ? ` · ${invoicePays(x).join(', ')}` : ''}</div></div>
-          <div class="end"><button class="btn btn-sm btn-ghost" data-view="${x.id}">${icon('eye')}צפייה</button><button class="icon-btn" aria-label="שליחה בוואטסאפ" title="וואטסאפ" data-wa="${x.id}">${icon('whatsapp')}</button><button class="icon-btn" aria-label="שליחה במייל" title="מייל" data-mail="${x.id}">${icon('mail')}</button><button class="icon-btn" aria-label="הורדה" data-dl="${x.id}">${icon('download')}</button>${isJorge() ? `<button class="icon-btn" aria-label="מחיקה" title="מחיקה" data-ddel="${x.id}">${icon('close')}</button>` : ''}</div>
+          <div class="end"><button class="btn btn-sm btn-ghost" data-view="${x.id}">${icon('eye')}צפייה</button><button class="icon-btn" aria-label="שליחה בוואטסאפ" title="וואטסאפ" data-wa="${x.id}">${icon('whatsapp')}</button><button class="icon-btn" aria-label="שליחה במייל" title="מייל" data-mail="${x.id}">${icon('mail')}</button><button class="icon-btn" aria-label="הורדה" data-dl="${x.id}">${icon('download')}</button>${staffMode() ? `<button class="icon-btn" aria-label="עריכת שם וקטגוריה" title="עריכת שם וקטגוריה" data-dedit="${x.id}">${icon('edit')}</button>` : ''}${isJorge() ? `<button class="icon-btn" aria-label="מחיקה" title="מחיקה" data-ddel="${x.id}">${icon('close')}</button>` : ''}</div>
         </li>`).join('')}
       </ul></div>
       ${isJorge() ? `<div class="section-title" style="margin-top:26px"><h2>מסמכים פנימיים</h2><span class="small muted">רק חורחה רואה</span></div>
@@ -932,11 +963,35 @@ Pages.documents = (q) => {
         Store.save();
         App.render();
       }));
+      root.querySelectorAll('[data-dedit]').forEach((b) => (b.onclick = () => editDocForm(b.dataset.dedit)));
       if (isJorge()) fillInternalDocs(root.querySelector('#int-docs'));
       root.querySelector('#doc-up').onclick = () => uploadDocFlow();
     },
   };
 };
+// Fix a document's name, or move it to another category. Casa Pueblo's invoices keep their category (they are tied to payments).
+function editDocForm(id) {
+  const doc = Store.data.documents.find((x) => x.id === id);
+  if (!doc) return;
+  const inv = doc.cat === INV_CAT;
+  formModal({
+    title: 'עריכת מסמך',
+    fields: [
+      { id: 'title', label: 'שם המסמך', value: doc.title, required: true },
+      ...(inv ? [] : [{ id: 'cat', label: 'קטגוריה', type: 'select', options: [...new Set([...docCategories().filter((c) => c !== INV_CAT), doc.cat].filter(Boolean))], value: doc.cat, addCat: 'doc' }]),
+    ],
+    onSave(v) {
+      const cur = Store.data.documents.find((x) => x.id === id);
+      if (!cur) return 'המסמך לא נמצא';
+      cur.title = v.title;
+      if (!inv) cur.cat = v.cat;
+      Store.log(`ערך מסמך: ${cur.title}`);
+      Store.save();
+      return 'המסמך עודכן';
+    },
+  });
+}
+
 // Jorge's internal documents: a separate table (internal_docs) and the internal/ folder, never in the family's data.
 async function fillInternalDocs(box) {
   const d = Store.data;
@@ -976,17 +1031,47 @@ async function fillInternalDocs(box) {
   });
 }
 
-// The fixed categories, then the ones the team added. Those are shared by all projects:
-// the doc_categories table in the real system, this browser in the demo.
-const DEMO_DOC_CATS = 'casa-doc-cats';
-function addedDocCats() {
-  if (Store.live) return Live.docCats || [];
-  try { return JSON.parse(localStorage.getItem(DEMO_DOC_CATS) || '[]'); } catch (e) { return []; }
+// Every category list = the fixed one, then the names the team added. Added names are shared by all projects:
+// the doc_categories table (column kind) in the real system, this browser in the demo. Only the team adds.
+const CAT_BASE = { doc: () => DOC_CATEGORIES, plan: () => PLAN_CATEGORIES, photo: () => PHOTO_STAGES, budget: () => BUDGET_CATEGORIES, space: () => SPACES, pro: () => PRO_CATEGORIES };
+function addedCats(kind) {
+  if (Store.live) return (Live.cats && Live.cats[kind]) || [];
+  try { return JSON.parse(localStorage.getItem(kind === 'doc' ? 'casa-doc-cats' : 'casa-cats-' + kind) || '[]'); } catch (e) { return []; }
 }
-function docCategories() { return [...DOC_CATEGORIES, ...addedDocCats().filter((c) => !DOC_CATEGORIES.includes(c))]; }
-async function addDocCategory(name) {
-  if (Store.live) return Live.addDocCategory(name);
-  try { localStorage.setItem(DEMO_DOC_CATS, JSON.stringify([...addedDocCats(), name])); } catch (e) { /* demo only */ }
+function catList(kind, d = Store.data) {
+  const old = kind === 'plan' ? (d && d.planCategories) || [] : []; // plan categories added before, per project
+  return [...new Set([...CAT_BASE[kind](), ...old, ...addedCats(kind)])];
+}
+function canAddCats() { return staffMode() && (!Store.live || !!(Live.user && Live.user.staff)); } // not the family's designer
+async function addCategory(kind, name) {
+  if (catList(kind).includes(name)) return;
+  if (Store.live) await Live.addCategory(kind, name);
+  else try { localStorage.setItem(kind === 'doc' ? 'casa-doc-cats' : 'casa-cats-' + kind, JSON.stringify([...addedCats(kind), name])); } catch (e) { /* demo only */ }
+  if (Store.data) Store.log(`הוסיף קטגוריה: ${name}`);
+}
+function docCategories() { return catList('doc'); }
+async function addDocCategory(name) { return addCategory('doc', name); }
+
+// A <select> of categories, with "+ קטגוריה חדשה…" for the team. key is its name and id.
+function catSelectHtml(kind, key, label, value, list = catList(kind)) {
+  const add = canAddCats();
+  return `<label class="field"><span>${label}</span><select class="input" name="${key}" id="${key}" data-catkind="${kind}">${list.map((o) => `<option ${o === value ? 'selected' : ''}>${esc(o)}</option>`).join('')}${add ? '<option value="__new">+ קטגוריה חדשה…</option>' : ''}</select></label>
+    ${add ? `<label class="field" data-newcat="${key}" hidden><span>שם הקטגוריה החדשה</span><input class="input" name="${key}__new" placeholder="כותבים שם, והוא יישמר לכל הפרויקטים"></label>` : ''}`;
+}
+function wireCatSelects(root) {
+  root.querySelectorAll('select[data-catkind]').forEach((sel) => {
+    const box = root.querySelector(`[data-newcat="${sel.name}"]`);
+    if (!box) return;
+    sel.addEventListener('change', () => { box.hidden = sel.value !== '__new'; if (!box.hidden) box.querySelector('input').focus(); });
+  });
+}
+// The chosen category. A new name is added to the shared list; '' when "new" was chosen with no name.
+async function readCatSelect(root, key) {
+  const sel = root.querySelector(`select[name="${key}"]`);
+  if (sel.value !== '__new') return sel.value;
+  const name = root.querySelector(`[name="${key}__new"]`).value.trim();
+  if (name) await addCategory(sel.dataset.catkind, name);
+  return name;
 }
 
 function uploadDocFlow() {

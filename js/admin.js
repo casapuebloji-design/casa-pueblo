@@ -4,6 +4,9 @@
 function formModal({ title, intro = '', fields, submit = 'שמירה', onSave, validate, onOpen: extraOpen }) {
   const fieldHtml = (f) => {
     const v = f.value == null ? '' : f.value;
+    if (f.type === 'select' && f.addCat) return catSelectHtml(f.addCat, f.id, esc(f.label), v, f.options);
+    if (f.type === 'checks' && f.addCat && canAddCats()) return `<fieldset class="field checks"><span>${esc(f.label)}</span><div class="chips-input">${f.options.map((o) => `<label><input type="checkbox" name="${f.id}" value="${esc(o)}" ${(f.value || []).includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>
+      <input class="input" name="${f.id}__new" placeholder="+ ${esc(f.addLabel || 'קטגוריה חדשה')} (לא חובה)" style="margin-top:8px"></fieldset>`;
     if (f.type === 'select') return `<label class="field"><span>${esc(f.label)}</span><select class="input" name="${f.id}">${f.options.map((o) => { const [val, lab] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select></label>`;
     if (f.type === 'textarea') return `<label class="field"><span>${esc(f.label)}</span><textarea class="input" name="${f.id}" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></label>`;
     if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" name="${f.id}" ${v ? 'checked' : ''}><span>${esc(f.label)}</span></label>`;
@@ -29,6 +32,18 @@ function formModal({ title, intro = '', fields, submit = 'שמירה', onSave, v
           const inp = el.querySelector(`[name="${f.id}"]`);
           vals[f.id] = f.type === 'checkbox' ? inp.checked : f.type === 'file' ? inp.files : f.type === 'number' ? moneyNum(inp.value) : f.type === 'range' ? Number(inp.value) : inp.value.trim();
         });
+        // New category names: checked now, saved to the shared list only when the form is valid.
+        const newCats = [];
+        for (const f of fields.filter((x) => x.addCat)) {
+          const box = el.querySelector(`[name="${f.id}__new"]`);
+          if (!box) continue;
+          const name = box.value.trim();
+          if (f.type === 'checks') { if (name) { if (!vals[f.id].includes(name)) vals[f.id].push(name); newCats.push([f.addCat, name]); } continue; }
+          if (vals[f.id] !== '__new') continue;
+          if (!name) { el.querySelector('#fm-err').textContent = 'צריך לכתוב את שם הקטגוריה החדשה'; box.focus(); return; }
+          vals[f.id] = name;
+          newCats.push([f.addCat, name]);
+        }
         const missing = fields.find((f) => f.required && !vals[f.id]);
         if (missing) { el.querySelector('#fm-err').textContent = `צריך למלא: ${missing.label}`; return; }
         const invalid = validate && validate(vals);
@@ -37,11 +52,14 @@ function formModal({ title, intro = '', fields, submit = 'שמירה', onSave, v
         saveBtn.disabled = true;
         saveBtn.textContent = 'שומר…';
         let msg;
+        try { for (const [k, n] of newCats) await addCategory(k, n); }
+        catch (e) { saveBtn.disabled = false; saveBtn.innerHTML = label; el.querySelector('#fm-err').textContent = 'הקטגוריה החדשה לא נשמרה: ' + (e.message || e); return; }
         try { msg = await onSave(vals); } finally { saveBtn.disabled = false; saveBtn.innerHTML = label; }
         closeModal();
         if (msg) toast(msg);
         App.render();
       };
+      wireCatSelects(el);
       if (extraOpen) extraOpen(el);
     },
   });
@@ -539,13 +557,13 @@ function stagePicker(rows = Store.data.timeline.map((s) => ({ ...s }))) {
 function photoForm(target) {
   const fields = target
     ? [
-        { id: 'stages', label: 'שלבי בנייה (אפשר להוסיף)', type: 'checks', options: PHOTO_STAGES, value: stagesOf(target) },
+        { id: 'stages', label: 'שלבי בנייה (אפשר להוסיף)', type: 'checks', options: [...new Set([...catList('photo'), ...stagesOf(target)])], value: stagesOf(target), addCat: 'photo', addLabel: 'שלב חדש' },
         { id: 'note', label: 'מה נעשה היום (יופיע עם התמונות האלה, עם התאריך)', type: 'textarea', placeholder: 'למשל: סיימנו את צנרת המים בחדר הרחצה הראשי' },
         { id: 'files', label: 'תמונות וסרטונים להוספה (מהנייד או מהמחשב)', type: 'file', multiple: true, accept: 'image/*,video/*' },
       ]
     : [
         { id: 'title', label: 'כותרת', required: true },
-        { id: 'stages', label: 'שלבי בנייה (אפשר כמה)', type: 'checks', options: PHOTO_STAGES, value: [] },
+        { id: 'stages', label: 'שלבי בנייה (אפשר כמה)', type: 'checks', options: catList('photo'), value: [], addCat: 'photo', addLabel: 'שלב חדש' },
         { id: 'desc', label: 'תיאור קצר', type: 'textarea' },
         { id: 'files', label: 'תמונות וסרטונים (מהנייד או מהמחשב)', type: 'file', multiple: true, accept: 'image/*,video/*' },
       ];
@@ -603,24 +621,28 @@ function updateTextForm(id) {
   if (!u) return;
   const log = u.log || [];
   formModal({
-    title: 'עריכת הטקסטים של העדכון',
+    title: 'עריכת העדכון',
     intro: `${fmtDate(u.date)} · ${u.photos.length} תמונות`,
     fields: [
       { id: 'title', label: 'כותרת', value: u.title, required: true },
+      { id: 'stages', label: 'שלבי בנייה', type: 'checks', options: [...new Set([...catList('photo'), ...stagesOf(u)])], value: stagesOf(u), addCat: 'photo', addLabel: 'שלב חדש' },
       { id: 'desc', label: `תיאור (מ־${fmtDate(u.date)})`, type: 'textarea', value: u.desc || '' },
       ...log.map((e, i) => ({ id: 'log' + i, label: `מה נעשה ב־${fmtDate(e.date)}${e.photos && e.photos.length ? ` (${e.photos.length} תמונות)` : ''}`, type: 'textarea', value: e.text || '' })),
     ],
+    validate(v) { return v.stages.length ? '' : 'צריך לסמן לפחות שלב בנייה אחד.'; },
     onSave(v) {
       const cur = Store.data.updates.find((x) => x.id === id); // the project may have been reloaded meanwhile
       if (!cur) return 'העדכון לא נמצא';
       cur.title = v.title;
+      cur.stages = v.stages;
+      cur.stage = v.stages[0];
       cur.desc = v.desc;
       (cur.log || []).forEach((e, i) => { if ('log' + i in v) e.text = v['log' + i]; });
       cur.log = (cur.log || []).filter((e) => e.text || (e.photos && e.photos.length)); // an empty text-only entry goes away
       cur.edited = TODAY;
-      Store.log(`ערך את הטקסטים של העדכון: ${cur.title}`, TEAM.pm.name);
+      Store.log(`ערך את העדכון: ${cur.title}`, TEAM.pm.name);
       Store.save();
-      return 'הטקסטים נשמרו';
+      return 'העדכון נשמר';
     },
   });
 }
@@ -716,7 +738,7 @@ const ACTIONS = {
     formModal({
       title: 'העלאת תכנית',
       fields: [
-        { id: 'cat', label: 'קטגוריה', type: 'select', options: planCategories(Store.data), value: cat || '' },
+        { id: 'cat', label: 'קטגוריה', type: 'select', options: planCategories(Store.data), value: cat || '', addCat: 'plan' },
         { id: 'title', label: 'שם התכנית', required: true },
         // A newer plan takes the old one's place in "הכי מעודכן"; the old file stays, as an earlier version.
         ...(plans.length ? [{ id: 'replaces', label: 'האם היא מחליפה תכנית קיימת בקטגוריה?', type: 'select', value: '',
@@ -899,7 +921,7 @@ const ACTIONS = {
     formModal({
       title: 'בעל מקצוע / ספק',
       fields: [
-        { id: 'cat', label: 'תחום', type: 'select', options: PRO_CATEGORIES },
+        { id: 'cat', label: 'תחום', type: 'select', options: catList('pro'), addCat: 'pro' },
         { id: 'name', label: 'שם', required: true }, { id: 'company', label: 'חברה' },
         { id: 'phone', label: 'טלפון', type: 'tel', required: true },
         { id: 'note', label: 'הערה' },

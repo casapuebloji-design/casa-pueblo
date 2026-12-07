@@ -543,7 +543,7 @@ function expenseForm() {
         <label class="field"><span>ספק / בעל מקצוע (לא חובה)</span><input class="input" id="xf-sup" placeholder="למשל: נגב קרמיקה" list="xf-sups"></label>
         <label class="field"><span>עלות כוללת (₪)</span><input class="input num" type="text" inputmode="decimal" data-money id="xf-total"></label>
         <label class="field"><span>שולם עד עכשיו (₪)</span><input class="input num" type="text" inputmode="decimal" data-money id="xf-paid" placeholder="0"></label>
-        <label class="field"><span>קטגוריה</span><select class="input" id="xf-cat">${BUDGET_CATEGORIES.filter((c) => c !== 'ביצוע ושיפוץ').map((c) => `<option ${c === 'שונות' ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+        ${catSelectHtml('budget', 'xf-cat', 'קטגוריה', 'שונות', catList('budget').filter((c) => c !== 'ביצוע ושיפוץ'))}
         <label class="field"><span>חשבונית / הצעת מחיר (לא חובה)</span><input class="input" type="file" id="xf-file" accept="image/*,application/pdf"></label>
       </div>
       <details class="more-fields">
@@ -557,7 +557,8 @@ function expenseForm() {
           <label class="field"><span>אמצעי תשלום</span><select class="input" id="xf-method"><option>אשראי</option><option>העברה בנקאית</option><option>צ׳ק</option><option>מזומן</option></select></label>
         </div>
         <div class="field"><span style="display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:6px">שיוך לחללים (אפשר לבחור כמה)</span>
-          <div class="chips-input">${SPACES.map((s) => `<label><input type="checkbox" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div></div>
+          <div class="chips-input">${catList('space').map((s) => `<label><input type="checkbox" value="${esc(s)}"><span>${esc(s)}</span></label>`).join('')}</div>
+          ${canAddCats() ? '<input class="input" id="xf-newspace" placeholder="+ חלל חדש (לא חובה)" style="margin-top:8px">' : ''}</div>
         <label class="field"><span>הערות</span><input class="input" id="xf-notes" placeholder="למשל: כולל הובלה"></label>
         <label class="check"><input type="checkbox" id="xf-mat"><span>להוסיף גם ל"חומרים ובחירות"</span></label>
       </details>
@@ -566,6 +567,7 @@ function expenseForm() {
     foot: `<button class="btn btn-primary" id="xf-save">${icon('check')}שמירת ההוצאה</button>`,
     onOpen(el) {
       const $ = (s) => el.querySelector(s);
+      wireCatSelects(el);
       $('#xf-save').onclick = async (ev) => {
         const total = moneyNum($('#xf-total').value);
         const paid = moneyNum($('#xf-paid').value);
@@ -574,11 +576,17 @@ function expenseForm() {
         const spaces = [...el.querySelectorAll('.chips-input input:checked')].map((i) => i.value);
         if (!item || !(total > 0)) { $('#xf-err').textContent = 'צריך למלא מה נקנה ואת העלות הכוללת.'; return; }
         if (paid > total) { $('#xf-err').textContent = 'הסכום ששולם גבוה מהעלות הכוללת.'; return; }
+        if ($('#xf-cat').value === '__new' && !el.querySelector('[name="xf-cat__new"]').value.trim()) { $('#xf-err').textContent = 'צריך לכתוב את שם הקטגוריה החדשה.'; return; }
         ev.target.disabled = true;
+        let cat;
+        try {
+          cat = await readCatSelect(el, 'xf-cat');
+          const ns = $('#xf-newspace') && $('#xf-newspace').value.trim();
+          if (ns) { await addCategory('space', ns); if (!spaces.includes(ns)) spaces.push(ns); }
+        } catch (e) { ev.target.disabled = false; $('#xf-err').textContent = 'הקטגוריה החדשה לא נשמרה: ' + e.message; return; }
         let path = '';
         try { path = await storeFile($('#xf-file').files[0]); } catch (e) { ev.target.disabled = false; return; }
         const id = 'e' + Date.now();
-        const cat = $('#xf-cat').value;
         const exp = {
           id, date: $('#xf-date').value || TODAY, supplier: sup, cat, spaces: spaces.length ? spaces : ['שטחים כלליים'], item,
           maker: $('#xf-maker').value.trim(), model: $('#xf-model').value.trim(), total, status: $('#xf-status').value,

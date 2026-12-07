@@ -32,20 +32,22 @@ const Live = {
     const { data: roles } = await this.sb.rpc('my_roles');
     this.roles = Object.fromEntries((roles || []).map((r) => [r.project_id, r.role]));
     await this.loadRows();
-    await this.loadDocCats();
+    await this.loadCats();
     return true;
   },
 
-  // Document categories the team added: one list for all projects.
-  docCats: [],
-  async loadDocCats() {
-    const { data } = await this.sb.from('doc_categories').select('name').order('created_at');
-    this.docCats = (data || []).map((r) => r.name);
+  // Categories the team added (documents, plans, photo stages, budget, spaces, trades): one list per kind, for all projects.
+  cats: {},
+  async loadCats() {
+    const { data } = await this.sb.from('doc_categories').select('kind, name').order('created_at');
+    this.cats = {};
+    (data || []).forEach((r) => (this.cats[r.kind || 'doc'] || (this.cats[r.kind || 'doc'] = [])).push(r.name));
   },
-  async addDocCategory(name) {
-    const { error } = await this.sb.from('doc_categories').insert({ name });
+  async addCategory(kind, name) {
+    const { error } = await this.sb.from('doc_categories').insert({ kind, name });
     if (error && error.code !== '23505') throw error; // 23505: someone already added it
-    if (!this.docCats.includes(name)) this.docCats.push(name);
+    const list = this.cats[kind] || (this.cats[kind] = []);
+    if (!list.includes(name)) list.push(name);
   },
 
   roles: {},
