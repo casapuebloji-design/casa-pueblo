@@ -6,7 +6,8 @@ function formModal({ title, intro = '', fields, submit = 'שמירה', onSave, v
     const v = f.value == null ? '' : f.value;
     if (f.type === 'select' && f.addCat) return catSelectHtml(f.addCat, f.id, esc(f.label), v, f.options);
     if (f.type === 'checks' && f.addCat && canAddCats()) return `<fieldset class="field checks"><span>${esc(f.label)}</span><div class="chips-input">${f.options.map((o) => `<label><input type="checkbox" name="${f.id}" value="${esc(o)}" ${(f.value || []).includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>
-      <input class="input" name="${f.id}__new" placeholder="+ ${esc(f.addLabel || 'קטגוריה חדשה')} (לא חובה)" style="margin-top:8px"></fieldset>`;
+      <button type="button" class="link-btn small" data-addcat="${f.id}" style="margin-top:10px">${icon('plus', 'xs')}${esc(f.addLabel || 'קטגוריה חדשה')}</button>
+      <label class="field" data-newcat="${f.id}" hidden style="margin-top:8px"><span>שם ל${esc(f.addLabel || 'קטגוריה חדשה')} (מילה או שתיים)</span><input class="input" name="${f.id}__new" maxlength="40" placeholder="למשל: גז"></label></fieldset>`;
     if (f.type === 'select') return `<label class="field"><span>${esc(f.label)}</span><select class="input" name="${f.id}">${f.options.map((o) => { const [val, lab] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select></label>`;
     if (f.type === 'textarea') return `<label class="field"><span>${esc(f.label)}</span><textarea class="input" name="${f.id}" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></label>`;
     if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" name="${f.id}" ${v ? 'checked' : ''}><span>${esc(f.label)}</span></label>`;
@@ -38,6 +39,7 @@ function formModal({ title, intro = '', fields, submit = 'שמירה', onSave, v
           const box = el.querySelector(`[name="${f.id}__new"]`);
           if (!box) continue;
           const name = box.value.trim();
+          if (name.length > 40) { el.querySelector('#fm-err').textContent = `השם של ${f.addLabel || 'הקטגוריה החדשה'} ארוך מדי (עד 40 תווים). טקסט על העבודה כותבים בתיבת הטקסט שמתחת.`; box.focus(); return; }
           if (f.type === 'checks') { if (name) { if (!vals[f.id].includes(name)) vals[f.id].push(name); newCats.push([f.addCat, name]); } continue; }
           if (vals[f.id] !== '__new') continue;
           if (!name) { el.querySelector('#fm-err').textContent = 'צריך לכתוב את שם הקטגוריה החדשה'; box.focus(); return; }

@@ -1056,9 +1056,15 @@ async function addDocCategory(name) { return addCategory('doc', name); }
 function catSelectHtml(kind, key, label, value, list = catList(kind)) {
   const add = canAddCats();
   return `<label class="field"><span>${label}</span><select class="input" name="${key}" id="${key}" data-catkind="${kind}">${list.map((o) => `<option ${o === value ? 'selected' : ''}>${esc(o)}</option>`).join('')}${add ? '<option value="__new">+ קטגוריה חדשה…</option>' : ''}</select></label>
-    ${add ? `<label class="field" data-newcat="${key}" hidden><span>שם הקטגוריה החדשה</span><input class="input" name="${key}__new" placeholder="כותבים שם, והוא יישמר לכל הפרויקטים"></label>` : ''}`;
+    ${add ? `<label class="field" data-newcat="${key}" hidden><span>שם הקטגוריה החדשה</span><input class="input" name="${key}__new" maxlength="40" placeholder="מילה או שתיים. נשמר לכל הפרויקטים"></label>` : ''}`;
 }
 function wireCatSelects(root) {
+  root.querySelectorAll('[data-addcat]').forEach((b) => (b.onclick = () => {
+    const box = root.querySelector(`[data-newcat="${b.dataset.addcat}"]`);
+    box.hidden = false;
+    b.hidden = true;
+    box.querySelector('input').focus();
+  }));
   root.querySelectorAll('select[data-catkind]').forEach((sel) => {
     const box = root.querySelector(`[data-newcat="${sel.name}"]`);
     if (!box) return;
