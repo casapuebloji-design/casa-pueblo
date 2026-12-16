@@ -15,6 +15,14 @@ function summaryFriday(today = TODAY) {
 
 function weeklyList(d) { return d.weeklySummaries || (d.weeklySummaries = []); }
 function weeklyFor(d, friday) { return weeklyList(d).find((w) => w.week === friday); }
+// A project between stages (waiting for permits) gets no summaries: d.weeklyPause = { since, by }.
+// When work resumes, d.weeklyFrom is that day, so the next summary does not look back.
+function weeklyPaused(d) { return !!(d && d.weeklyPause); }
+// The week runs Saturday to Friday; after a pause it starts no earlier than the day the summaries came back.
+function weekStart(d, end) {
+  const start = new Date(+end - 6 * 864e5);
+  return d.weeklyFrom && parseDate(d.weeklyFrom) > start ? parseDate(d.weeklyFrom) : start;
+}
 function latestSentSummary(d) { return weeklyList(d).filter((w) => w.status === 'sent').sort((a, b) => b.week.localeCompare(a.week))[0]; }
 
 // "אינסטלציה 22/11/26 - 27/11/26" → "אינסטלציה"; "עבודות חשמל 01" → "עבודות חשמל".
@@ -26,7 +34,7 @@ function cleanUpdateTitle(t) {
 // and every addition made that week to any update, with its own text and photos.
 function weekActivity(d, friday) {
   const end = parseDate(friday);
-  const start = new Date(+end - 6 * 864e5);
+  const start = weekStart(d, end);
   const inWeek = (s) => s && parseDate(s) >= start && parseDate(s) <= end;
   const items = [];
   (d.updates || []).forEach((u) => {
@@ -66,7 +74,7 @@ function dropStartedAndFinished(texts) {
 // The photo journal's texts come first: one point per topic, with everything written about it that week.
 function weeklyDraft(d, friday) {
   const end = parseDate(friday);
-  const start = new Date(+end - 6 * 864e5);
+  const start = weekStart(d, end);
   const inWeek = (s) => s && parseDate(s) >= start && parseDate(s) <= end;
   const soon = (s) => s && parseDate(s) > end && parseDate(s) <= new Date(+end + 14 * 864e5);
   const topics = new Map();
@@ -161,6 +169,35 @@ Pages['bo-weekly'] = () => {
   const w = weeklyFor(d, friday);
   const past = weeklyList(d).filter((x) => x !== w).sort((a, b) => b.week.localeCompare(a.week));
   const others = (d.portfolio || []).filter((p) => p.id !== d.project.id);
+  const othersHtml = others.length ? `<div class="section-title" style="margin-top:22px"><h2>פרויקטים אחרים</h2></div>
+        <div class="chips">${others.map((p) => `<button class="chip" data-wp="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : '';
+  const bindOthers = (root) => root.querySelectorAll('[data-wp]').forEach((b) => (b.onclick = () => {
+    if (!Store.live) return toast('בהדגמה, רק "בית אברהמי" מלא בנתונים');
+    Live.flush().then(() => Live.open(b.dataset.wp)).then(() => App.render());
+  }));
+  if (weeklyPaused(d)) return {
+    title: 'סיכום שבועי',
+    html: `
+      <div class="page-head"><div><a class="link-btn small" href="#/bo-project">← ${esc(d.project.name)}</a><h1 style="margin-top:4px">סיכום שבועי</h1></div>${pill('gray', 'מושהה')}</div>
+      <article class="card card-pad" style="max-width:900px">
+        <h3 style="margin-top:0">הסיכומים השבועיים של הפרויקט מושהים</h3>
+        <p class="ink-2">מ־${fmtDate(d.weeklyPause.since)}${d.weeklyPause.by ? `, לפי ${esc(d.weeklyPause.by)}` : ''}. ביום שישי לא תיכתב טיוטה ולא יישלח סיכום ללקוחות.</p>
+        <p class="ink-2">כשחוזרים לעבודה בשטח לוחצים "חידוש הסיכומים". הסיכום הראשון יכלול רק עבודות מיום החידוש והלאה, לא את מה שהיה לפני ההשהיה.</p>
+        <div class="row-actions"><button class="btn btn-primary" id="wk-resume">${icon('check')}חידוש הסיכומים מהיום</button></div>
+      </article>
+      ${othersHtml}`,
+    mount(root) {
+      root.querySelector('#wk-resume').onclick = () => {
+        delete d.weeklyPause;
+        d.weeklyFrom = TODAY;
+        Store.log('חידש את הסיכומים השבועיים');
+        Store.save();
+        toast('הסיכומים חודשו. הסיכום הבא יכלול רק עבודות מהיום.');
+        App.render();
+      };
+      bindOthers(root);
+    },
+  };
   return {
     title: 'סיכום שבועי',
     html: `
@@ -184,9 +221,9 @@ Pages['bo-weekly'] = () => {
         </div>
         ${w && w.status === 'sent' ? `<div class="wa-cta"><span>הסיכום נשלח לפורטל. רוצים שהמשפחה תדע?</span><button class="btn btn-primary" id="wk-wa">${icon('whatsapp')}שליחה בוואטסאפ</button></div>` : ''}
         ${w && w.approvedBy ? `<p class="small muted" style="margin-bottom:0">אושר ע״י ${esc(w.approvedBy)}${w.approvedAt ? ` · ${fmtWhen(w.approvedAt.slice(0, 16).replace('T', ' '))}` : ''}</p>` : ''}
+        ${isJorge() ? `<p class="small muted" style="margin:14px 0 0">הפרויקט בין שלבים, למשל בהמתנה להיתר? <button class="link-btn small" id="wk-pause">השהיית הסיכומים השבועיים</button></p>` : ''}
       </article>
-      ${others.length ? `<div class="section-title" style="margin-top:22px"><h2>פרויקטים אחרים</h2></div>
-        <div class="chips">${others.map((p) => `<button class="chip" data-wp="${p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
+      ${othersHtml}
       ${past.length ? `<div class="section-title" style="margin-top:22px"><h2>סיכומים קודמים</h2></div>
         <div class="grid md-2">${past.map((x) => `<article class="card card-pad"><div class="card-head"><h3>${fmtDate(x.week)}</h3>${pill(...WEEKLY_STATUS[x.status])}</div>
           <div class="small ink-2"><b>מה עשינו</b></div>${bulletList(x.done)}<div class="small ink-2"><b>מה הלאה</b></div>${bulletList(x.next)}${x.photos && x.photos.length ? `<p class="small muted" style="margin:8px 0 0">${x.photos.length} תמונות</p>` : ''}</article>`).join('')}</div>` : ''}`,
@@ -253,10 +290,26 @@ Pages['bo-weekly'] = () => {
       };
       const wa = root.querySelector('#wk-wa');
       if (wa) wa.onclick = () => weeklyWhatsApp(weeklyFor(d, friday));
-      root.querySelectorAll('[data-wp]').forEach((b) => (b.onclick = () => {
-        if (!Store.live) return toast('בהדגמה, רק "בית אברהמי" מלא בנתונים');
-        Live.flush().then(() => Live.open(b.dataset.wp)).then(() => App.render());
-      }));
+      const pz = root.querySelector('#wk-pause');
+      if (pz) pz.onclick = () => openModal({
+        title: 'השהיית הסיכומים השבועיים',
+        body: `<p style="margin-top:0">עד שתחדש אותם, ביום שישי לא תיכתב טיוטה ל${esc(d.project.name)} ולא יישלח סיכום ללקוחות.</p>
+          ${w && w.status !== 'sent' ? `<p class="ink-2">הטיוטה של ${fmtDate(friday)} תימחק.</p>` : ''}`,
+        foot: `<button class="btn btn-primary" id="wp-yes">השהיה</button><button class="btn btn-ghost" data-close>ביטול</button>`,
+        onOpen(el) {
+          el.querySelector('#wp-yes').onclick = () => {
+            d.weeklyPause = { since: TODAY, by: currentUserName() };
+            delete d.weeklyFrom;
+            d.weeklySummaries = weeklyList(d).filter((x) => x.status === 'sent');
+            Store.log('השהה את הסיכומים השבועיים');
+            Store.save();
+            closeModal();
+            toast('הסיכומים השבועיים הושהו');
+            App.render();
+          };
+        },
+      });
+      bindOthers(root);
     },
   };
 };

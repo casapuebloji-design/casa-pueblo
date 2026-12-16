@@ -88,6 +88,7 @@ async function review(fri: string) {
   const items: string[] = [];
   for (const row of rows) {
     const d = row.data || {};
+    if (d.weeklyPause) continue; // between stages: no summaries until Jorge resumes them
     d.weeklySummaries = d.weeklySummaries || [];
     let w: Summary | undefined = d.weeklySummaries.find((x: Summary) => x.week === fri);
     if (!w) { w = draft(d, fri); d.weeklySummaries.unshift(w); await saveData(row, d, 'weekly-draft'); }

@@ -127,11 +127,39 @@ function additionsHtml(cm, editable) {
       </li>`; }).join('')}
       ${cm.pending.map((c) => `<li class="pending">
         <span class="pay-check muted" aria-hidden="true"></span>
-        <div class="pl-main"><b><span class="pay-no">תוספת ${c.no}</span> ${esc(c.title)}</b><span class="sub">ממתין לאישור הלקוח · ${fmtDate(c.date)}</span></div>
+        <div class="pl-main"><b><span class="pay-no">תוספת ${c.no}</span> ${esc(c.title)}</b><span class="sub">ממתין לאישור הלקוח · ${fmtDate(c.date)}</span>${editable ? `<button class="inv-link add" data-addok="${esc(c.id)}">${icon('check', 'xs')}הלקוח אישר מחוץ לפורטל</button>` : ''}</div>
         <div class="pl-amt"><b class="num">${ils(c.amount)}</b>${pill('yellow', 'ממתין')}</div>
       </li>`).join('')}
     </ul>
     <p class="form-hint">תוספת נכנסת לסה״כ הפרויקט רק אחרי שהלקוח מאשר אותה.</p>`;
+}
+
+// Back Office: an addition the family approved outside the portal (in writing, WhatsApp, a signed quote).
+// It becomes approved like one approved in the portal, so it can be ticked as paid and get an invoice.
+function staffApproveChange(id, after = () => App.render()) {
+  const c = (Store.data.changes || []).find((x) => x.id === id);
+  if (!c) return;
+  openModal({
+    title: `אישור תוספת ${c.no}`,
+    body: `<p style="margin-top:0"><b>${esc(c.title)}</b> · ${ils(c.amount)} כולל מע"מ</p>
+      <p class="ink-2">הלקוח אישר את התוספת מחוץ לפורטל, למשל בכתב או בוואטסאפ? אחרי הסימון היא תיכנס לסה״כ הפרויקט, הבקשה לאישור תיסגר אצל הלקוח, ואפשר יהיה לסמן אותה כשולמה ולצרף לה חשבונית.</p>
+      <label class="field"><span>תאריך האישור</span><input class="input" id="sa-date" type="date" value="${TODAY}"></label>`,
+    foot: `<button class="btn btn-primary" id="sa-yes">${icon('check')}סימון כמאושרת</button><button class="btn btn-ghost" data-close>ביטול</button>`,
+    onOpen(el) {
+      el.querySelector('#sa-yes').onclick = () => {
+        c.status = 'approved';
+        c.approvedAt = el.querySelector('#sa-date').value || TODAY;
+        c.approvedBy = currentUserName();
+        c.approvedOutside = true;
+        completeTaskFor(c.id);
+        Store.log(`סימן כמאושרת (אושרה מחוץ לפורטל): תוספת #${c.no} – ${c.title} ${ils(c.amount)}`, TEAM.pm.name);
+        Store.save();
+        closeModal();
+        toast(`תוספת ${c.no} סומנה כמאושרת`);
+        after();
+      };
+    },
+  });
 }
 
 // Back Office: record a partial payment for an addition, or remove one. Paid in full = c.paid gets the date.

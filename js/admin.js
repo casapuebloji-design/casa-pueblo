@@ -431,6 +431,7 @@ function paymentsBoard() {
     onOpen(el) {
       el.querySelectorAll('[data-paycheck]').forEach((b) => (b.onclick = () => togglePaid(b.dataset.paycheck, reopen)));
       el.querySelectorAll('[data-addpay]').forEach((b) => (b.onclick = () => { closeModal(); additionPaymentsForm(b.dataset.addpay, () => { App.render(); paymentsBoard(); }); }));
+      el.querySelectorAll('[data-addok]').forEach((b) => (b.onclick = () => { closeModal(); staffApproveChange(b.dataset.addok, () => { App.render(); paymentsBoard(); }); }));
       el.querySelector('#pb-edit').onclick = () => { closeModal(); paymentPlanEditor(); };
       const pbd = el.querySelector('#pb-design');
       if (pbd) pbd.onclick = () => { closeModal(); paymentPlanEditor({ plan: 'design' }); };
