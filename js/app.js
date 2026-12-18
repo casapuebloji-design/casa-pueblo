@@ -400,7 +400,7 @@ function shellView(page, view, staff) {
     </div>`;
   }
   const sidebar = staff
-    ? `<div class="nav-group">BACK OFFICE</div><nav>${STAFF_NAV.filter((n) => n[0] !== 'bo-new' || isJorge()).map((n) => navLink(n, page)).join('')}</nav>`
+    ? `<div class="nav-group">BACK OFFICE</div><nav>${STAFF_NAV.filter((n) => n[0] !== 'bo-new' || isJorge()).map((n) => navLink(n, page, n[0] === 'bo-leads' ? siteLeadsNew() : 0)).join('')}</nav>`
     : `<nav>${CLIENT_NAV.map((n) => `${NAV_GROUPS[n[0]] ? `</nav><div class="nav-group">${NAV_GROUPS[n[0]]}</div><nav>` : ''}${navLink(n, page, n[0] === 'tasks' ? tasks : 0)}`).join('')}</nav>
        <div class="nav-group">עזרה</div>
        <nav>${navLink(CLIENT_EXTRA[0], page)}${navLink(CLIENT_EXTRA[1], page, unread)}</nav>`;
@@ -445,7 +445,7 @@ function clientTabbar(page, tasks) {
 }
 function staffTabbar(page) {
   return `<nav class="tabbar" aria-label="ניווט" style="grid-template-columns:repeat(4,1fr)">
-    ${STAFF_NAV.slice(0, 4).map(([p, ic, l]) => `<a href="#/${p}" ${p === page ? 'aria-current="page"' : ''}>${icon(ic)}<span>${l}</span></a>`).join('')}
+    ${STAFF_NAV.slice(0, 4).map(([p, ic, l]) => { const n = p === 'bo-leads' ? siteLeadsNew() : 0; return `<a href="#/${p}" ${p === page ? 'aria-current="page"' : ''}>${icon(ic)}<span>${l}</span>${n ? `<span class="badge-dot" style="top:4px;left:calc(50% - 22px)">${n}</span>` : ''}</a>`; }).join('')}
   </nav>`;
 }
 

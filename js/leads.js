@@ -12,7 +12,7 @@ const PROJECT_TYPES = ['שיפוץ דירה', 'שיפוץ בית פרטי', 'ב�
 function seedLeads() {
   return [
     { id: 'l1', client: 'משפחת רוזן', phone: '052-1234567', type: 'שיפוץ בית פרטי', city: 'הוד השרון', amount: 1200000, designer: 'שירן גל', start_month: '2027-01', duration_months: 9, status: 'hot', notes: 'פגישה שנייה בשבוע הבא, מחכים להצעת מחיר', created_at: '2026-10-02' },
-    { id: 'l2', client: 'משפחת אלמוג', phone: '054-9876543', type: 'שיפוץ דירה', city: 'תל אביב', amount: 450000, designer: '', start_month: '2026-12', duration_months: 4, status: 'lead', notes: 'הגיעו מהאתר', created_at: '2026-10-10' },
+    { id: 'l2', source: 'site', client: 'משפחת אלמוג', phone: '054-9876543', type: 'שיפוץ דירה', city: 'תל אביב', amount: 450000, designer: '', start_month: '2026-12', duration_months: 4, status: 'lead', notes: 'הגיעו מהאתר', created_at: '2026-10-10' },
     { id: 'l3', client: 'משפחת ברק', phone: '050-5554433', type: 'בנייה חדשה', city: 'כפר סבא', amount: 2800000, designer: 'אדריכל משה לוי', start_month: '2027-03', duration_months: 14, status: 'hot', notes: 'ממתינים להיתר', created_at: '2026-09-21' },
     { id: 'l4', client: 'משפחת נחום', phone: '053-1112299', type: 'מטבח', city: 'רעננה', amount: 180000, designer: '', start_month: '2026-11', duration_months: 2, status: 'lost', notes: 'בחרו קבלן אחר', created_at: '2026-09-01' },
   ];
@@ -55,7 +55,7 @@ const Leads = {
       Store.save();
       return;
     }
-    const { id, created_at, updated_at, created_by, ...row } = lead;
+    const { id, created_at, updated_at, created_by, source, seen_at, ...row } = lead;
     const q = id ? Live.sb.from('leads').update(row).eq('id', id) : Live.sb.from('leads').insert({ ...row, created_by: Live.user.email });
     const { error } = await q;
     if (error) throw error;
@@ -81,8 +81,25 @@ function leadWhen(l) {
   return parts.join(' · ') || '—';
 }
 
+// פניות מטופס האתר (source = 'site') שאף אחד מהצוות עוד לא פתח
+function siteLeadsNew() {
+  if (Store.live && !Leads.loading && Date.now() - Leads.at > 120000) {
+    const before = Leads.rows ? Leads.rows.filter((x) => x.source === 'site' && !x.seen_at).length : 0;
+    Leads.load().then(() => { const n = siteLeadsNew(); if (n !== before && !modalStack.length) App.render(); });
+  }
+  return (Leads.list() || []).filter((x) => x.source === 'site' && !x.seen_at).length;
+}
+
+async function markLeadSeen(lead) {
+  if (lead.source !== 'site' || lead.seen_at) return;
+  lead.seen_at = new Date().toISOString();
+  if (!Store.live) { Store.save(); return; }
+  try { await Live.sb.from('leads').update({ seen_at: lead.seen_at }).eq('id', lead.id); } catch (e) { /* לא קריטי */ }
+}
+
 function openLeadForm(lead = {}) {
   const editing = !!lead.id;
+  if (editing) markLeadSeen(lead);
   formModal({
     title: editing ? lead.client : 'פרויקט חדש על הפרק',
     fields: [
@@ -133,7 +150,7 @@ Pages['bo-leads'] = (q) => {
   return {
     title: 'על הפרק',
     html: `
-      <div class="page-head"><div><h1>על הפרק</h1><p>לידים ופרויקטים שעוד לא נסגרו. כשפרויקט נסגר, פותחים אותו מכאן כפרויקט במערכת.</p></div>
+      <div class="page-head"><div><h1>על הפרק</h1><p>לידים ופרויקטים שעוד לא נסגרו. פניות מטופס האתר נכנסות לכאן לבד, מסומנות "חדש מהאתר". כשפרויקט נסגר, פותחים אותו מכאן כפרויקט במערכת.</p></div>
         <button class="btn btn-accent" id="ld-add">${icon('plus')}הוספה</button></div>
       <div class="kpis four">
         <div class="card stat"><div class="k">על הפרק</div><div class="v">${all.filter((l) => l.status === 'hot').length}</div></div>
@@ -146,7 +163,7 @@ Pages['bo-leads'] = (q) => {
       ${list.length ? `<article class="card"><div class="table-wrap"><table class="t">
         <thead><tr><th>לקוח</th><th>סוג</th><th>עיר</th><th class="n">סכום</th><th>מעצבת / אדריכל</th><th>זמן</th><th>סטטוס</th><th></th></tr></thead>
         <tbody>${list.map((l) => `<tr class="clickable" data-l="${esc(l.id)}">
-          <td style="white-space:nowrap"><b>${esc(l.client)}</b>${l.phone ? `<div class="small muted" dir="ltr" style="text-align:end">${esc(l.phone)}</div>` : ''}</td>
+          <td style="white-space:nowrap"><b>${esc(l.client)}</b>${l.source === 'site' ? ` ${pill(l.seen_at ? 'blue' : 'yellow', l.seen_at ? 'מהאתר' : 'חדש מהאתר')}` : ''}${l.phone ? `<div class="small muted" dir="ltr" style="text-align:end">${esc(l.phone)}</div>` : ''}</td>
           <td>${esc(l.type || '—')}</td><td>${esc(l.city || '—')}</td>
           <td class="n">${l.amount ? ils(Number(l.amount)) : '—'}</td>
           <td>${esc(l.designer || '—')}</td><td class="small">${esc(leadWhen(l))}</td>
