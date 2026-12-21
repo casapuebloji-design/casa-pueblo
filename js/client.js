@@ -1277,18 +1277,22 @@ function tourReturnPill(app, page) {
   let step = null;
   try { step = sessionStorage.getItem(TOUR_RETURN_KEY); } catch (e) { /* storage blocked */ }
   if (step === null) return;
-  if (page === 'help' && (App.route.q || {}).tour === '1') return;
+  if (page === 'help') return;
   const pill = document.createElement('div');
   pill.className = 'tour-return';
   const n = Math.min(Math.max(+step || 0, 0), TOUR_STEPS.length - 1);
-  pill.innerHTML = `<a href="#/help?tour=1&step=${n}"><img src="${TOUR_IMG}avatar.webp" alt=""><span><b>חזרה לסיור עם חורחה</b><small>שלב ${n + 1} מתוך ${TOUR_STEPS.length}: ${esc(TOUR_STEPS[n].title)}</small></span></a><button type="button" aria-label="סגירת הכפתור">${icon('close', 'xs')}</button>`;
+  pill.innerHTML = `<a href="#/help?step=${n}"><img src="${TOUR_IMG}avatar.webp" alt=""><span><b>חזרה לסיור עם חורחה</b><small>שלב ${n + 1} מתוך ${TOUR_STEPS.length}: ${esc(TOUR_STEPS[n].title)}</small></span></a><button type="button" aria-label="סגירת הכפתור">${icon('close', 'xs')}</button>`;
   pill.querySelector('button').onclick = () => { try { sessionStorage.removeItem(TOUR_RETURN_KEY); } catch (e) { /* */ } pill.remove(); };
   app.appendChild(pill);
 }
 function mountTour(root) {
   const el = root.querySelector('#tour');
   if (!el) return;
-  const start = Math.min(Math.max(parseInt((App.route.q || {}).step, 10) || 0, 0), TOUR_STEPS.length - 1);
+  // Start at ?step=N, else where the family left the tour in this visit, else at the beginning.
+  let saved = null;
+  try { saved = sessionStorage.getItem(TOUR_RETURN_KEY); } catch (e) { /* storage blocked */ }
+  const q = App.route.q || {};
+  const start = Math.min(Math.max(parseInt(q.step != null ? q.step : saved, 10) || 0, 0), TOUR_STEPS.length - 1);
   TOUR_STEPS.forEach((s) => { new Image().src = `${TOUR_IMG}${s.pose}.webp`; });
   const img = el.querySelector('.tour-char img');
   const bubble = el.querySelector('.tour-bubble');
@@ -1303,7 +1307,8 @@ function mountTour(root) {
     el.dataset.pose = s.pose;
     if (!prev || prev.pose !== s.pose) { img.src = `${TOUR_IMG}${s.pose}.webp`; replay(img.parentNode, 'enter'); } else replay(img.parentNode, 'nod');
     bubble.innerHTML = `<b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.page ? `<a href="#/${s.page}">לפתוח את "${esc(s.title)}"</a>` : ''}`;
-    try { sessionStorage.setItem(TOUR_RETURN_KEY, String(i)); } catch (e) { /* storage blocked */ }
+    // Only a tour in progress earns the way back: not the opening step (a quick look at the guide), not the last.
+    try { if (i > 0 && i < TOUR_STEPS.length - 1) sessionStorage.setItem(TOUR_RETURN_KEY, String(i)); else sessionStorage.removeItem(TOUR_RETURN_KEY); } catch (e) { /* storage blocked */ }
     replay(bubble, 'pop');
     screen.innerHTML = s.screen();
     replay(screen, 'slide');
@@ -1335,7 +1340,7 @@ function mountTour(root) {
 
 /* ---------- מדריך לפורטל ---------- */
 // For the family, once inside: what is in each area, everyday use, the home-screen icon and a forgotten password.
-// The first login (the English email) is explained in the WhatsApp message they get with the invitation.
+// The first login is explained in the WhatsApp message they get with the invitation.
 const HELP_AREAS = [
   ['home', 'ראשי', 'הסיכום השבועי, השלבים שבביצוע עכשיו ומה מחכה לכם.'],
   ['timeline', 'שלבי עבודה', 'מה מתבצע בבית עכשיו, מה הסתיים ומה הבא בתור.'],
@@ -1349,12 +1354,12 @@ const HELP_AREAS = [
   ['pros', 'בעלי מקצוע', 'בעלי המקצוע בפרויקט, עם טלפון ווואטסאפ.'],
   ['service', 'אחריות', 'האחריות על העבודות והמוצרים, ופנייה לשירות.'],
 ];
-// The tour is in preview until Jorge approves it: it shows only at #/help?tour=1.
-Pages.help = (q = {}) => ({
+// The animated tour opens the guide (approved by Jorge 21.12.2026). #/help?step=N starts at step N.
+Pages.help = () => ({
   title: 'מדריך לפורטל',
   html: `
     <div class="page-head"><div><h1>מדריך לפורטל</h1><p>כל מה שצריך כדי להשתמש באזור האישי של הפרויקט</p></div></div>
-    ${q.tour === '1' ? tourHtml() : ''}
+    ${tourHtml()}
     <div class="help">
       <article class="card card-pad help-wide">
         <h3>מה יש בכל אזור</h3>
