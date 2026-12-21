@@ -1011,8 +1011,8 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
   background: radial-gradient(circle at 18% 60%, rgba(212, 180, 131, .22), transparent 55%), var(--card); }
 .tour-stage { display: flex; align-items: flex-end; justify-content: center; gap: 22px; min-height: 340px; }
 .tour-main { flex: 0 1 560px; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; align-self: stretch; justify-content: center; }
-.tour-char { flex: none; width: 160px; display: flex; justify-content: center; align-items: flex-end; transform-origin: 50% 100%; }
-.tour-char img { height: 330px; width: auto; display: block; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .28)); }
+.tour-char { flex: none; width: 170px; display: flex; justify-content: center; align-items: flex-end; transform-origin: 50% 100%; }
+.tour-char img { height: 330px; width: auto; max-width: none; display: block; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .28)); }
 .tour-char.enter { animation: tour-enter .55s cubic-bezier(.2, .9, .3, 1.2) both; }
 .tour-char.nod { animation: tour-nod .45s ease both; }
 @keyframes tour-enter { from { opacity: 0; transform: translateX(-40px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -1089,8 +1089,8 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
 @media (max-width: 600px) {
   .tour { padding: 16px 12px 12px; }
   .tour-stage { gap: 8px; min-height: 300px; }
-  .tour-char { width: 96px; }
-  .tour-char img { height: 250px; }
+  .tour-char { width: 112px; }
+  .tour-char img { height: 236px; }
   .tour-bubble { padding: 11px 13px; }
   .tour-bubble b { font-size: 16px; }
   .tour-bubble p { font-size: 14px; }
