@@ -1270,13 +1270,14 @@ function tourHtml() {
     </div>
   </article>`;
 }
-// "לפתוח את..." in a step leaves the guide; a floating button brings the family back to the same step.
+// While the tour is open its step is kept in sessionStorage. Leaving it any way (a "לפתוח את..." link, the menu)
+// shows a floating button back to the same step, until the tour is finished or the button is closed.
 const TOUR_RETURN_KEY = 'casa-tour-return';
 function tourReturnPill(app, page) {
   let step = null;
   try { step = sessionStorage.getItem(TOUR_RETURN_KEY); } catch (e) { /* storage blocked */ }
   if (step === null) return;
-  if (page === 'help') { try { sessionStorage.removeItem(TOUR_RETURN_KEY); } catch (e) { /* */ } return; }
+  if (page === 'help' && (App.route.q || {}).tour === '1') return;
   const pill = document.createElement('div');
   pill.className = 'tour-return';
   pill.innerHTML = `<a href="#/help?tour=1&step=${+step}">${icon('back', 'xs')}חזרה לסיור</a><button type="button" aria-label="סגירה">${icon('close', 'xs')}</button>`;
@@ -1300,9 +1301,8 @@ function mountTour(root) {
     cur = i;
     el.dataset.pose = s.pose;
     if (!prev || prev.pose !== s.pose) { img.src = `${TOUR_IMG}${s.pose}.webp`; replay(img.parentNode, 'enter'); } else replay(img.parentNode, 'nod');
-    bubble.innerHTML = `<b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.page ? `<a href="#/${s.page}" data-tour-open>לפתוח את "${esc(s.title)}"</a>` : ''}`;
-    const open = bubble.querySelector('[data-tour-open]');
-    if (open) open.onclick = () => { try { sessionStorage.setItem(TOUR_RETURN_KEY, String(cur)); } catch (e) { /* */ } };
+    bubble.innerHTML = `<b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.page ? `<a href="#/${s.page}">לפתוח את "${esc(s.title)}"</a>` : ''}`;
+    try { sessionStorage.setItem(TOUR_RETURN_KEY, String(i)); } catch (e) { /* storage blocked */ }
     replay(bubble, 'pop');
     screen.innerHTML = s.screen();
     replay(screen, 'slide');
@@ -1312,7 +1312,7 @@ function mountTour(root) {
     next.innerHTML = i === TOUR_STEPS.length - 1 ? `לדף הראשי${icon('chevron', 'xs')}` : `הבא${icon('chevron', 'xs')}`;
   };
   const go = (d) => {
-    if (d > 0 && cur === TOUR_STEPS.length - 1) { location.hash = '#/home'; return; }
+    if (d > 0 && cur === TOUR_STEPS.length - 1) { try { sessionStorage.removeItem(TOUR_RETURN_KEY); } catch (e) { /* */ } location.hash = '#/home'; return; }
     show(cur + d);
   };
   el.querySelector('[data-tour="prev"]').onclick = () => go(-1);
