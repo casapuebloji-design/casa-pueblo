@@ -1073,7 +1073,7 @@ function inviteWaText(name = '') {
     `שלום${first ? ' ' + first : ''},`,
     'הזמנו אתכם לאזור האישי של הפרויקט שלכם בקאסה פואבלו: תמונות מהשטח, שלבי העבודה, תכניות, מסמכים והסיכום השבועי.',
     ['איך נכנסים בפעם הראשונה:',
-      '1. יגיע אליכם מייל מ־Casa Pueblo. הוא באנגלית. אם הוא לא בתיבה הראשית, בדקו בספאם או ב"קידומי מכירות".',
+      '1. יגיע אליכם מייל מ־Casa Pueblo. אם הוא לא בתיבה הראשית, בדקו בספאם או ב"קידומי מכירות".',
       '2. לוחצים על הקישור שבמייל. הפורטל נפתח בעברית ומבקש לבחור סיסמה.',
       `3. בוחרים סיסמה. מעכשיו, בכל פעם שתרצו להיכנס: גולשים לאתר שלנו, ${SITE_URL}, ולוחצים על "אזור אישי" בראש העמוד. בטלפון זה אייקון הדמות שלמעלה.`].join('\n'),
     'כדאי להוסיף אייקון למסך הבית: באייפון, ב־Safari, כפתור השיתוף ואז "הוספה למסך הבית". באנדרואיד, ב־Chrome, שלוש הנקודות ואז "הוספה למסך הבית".',
@@ -1086,7 +1086,7 @@ function inviteWhatsApp(people) {
   const ok = (m) => String(m.phone || '').replace(/\D/g, '').length >= 9;
   openModal({
     title: 'הוראות כניסה בוואטסאפ',
-    body: `<p class="ink-2" style="margin-top:0">המייל שנשלח הוא באנגלית. כאן שולחים לכל אחד את ההוראות בעברית, מהוואטסאפ שלך.</p>
+    body: `<p class="ink-2" style="margin-top:0">כאן שולחים לכל אחד את הוראות הכניסה גם בוואטסאפ, מהטלפון שלך.</p>
       <ul class="rows wa-list">${people.map((m) => `<li class="row"><div class="main-col"><div class="title">${esc(m.name || m.email)}</div><div class="sub">${ok(m) ? `<span dir="ltr">${esc(m.phone)}</span>` : 'אין מספר טלפון בפרטי הפרויקט'}</div></div>
         <div class="end">${ok(m) ? `<a class="btn btn-sm btn-primary" data-wa href="${esc(waLink(m.phone, inviteWaText(m.name)))}" target="_blank" rel="noopener">${icon('whatsapp')}שליחה</a>` : ''}</div></li>`).join('')}</ul>
       <p class="small" style="margin:14px 0 6px"><b>או לקבוצה / למספר אחר:</b></p>
