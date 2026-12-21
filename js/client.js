@@ -1280,7 +1280,8 @@ function tourReturnPill(app, page) {
   if (page === 'help' && (App.route.q || {}).tour === '1') return;
   const pill = document.createElement('div');
   pill.className = 'tour-return';
-  pill.innerHTML = `<a href="#/help?tour=1&step=${+step}">${icon('back', 'xs')}חזרה לסיור</a><button type="button" aria-label="סגירה">${icon('close', 'xs')}</button>`;
+  const n = Math.min(Math.max(+step || 0, 0), TOUR_STEPS.length - 1);
+  pill.innerHTML = `<a href="#/help?tour=1&step=${n}"><img src="${TOUR_IMG}avatar.webp" alt=""><span><b>חזרה לסיור עם חורחה</b><small>שלב ${n + 1} מתוך ${TOUR_STEPS.length}: ${esc(TOUR_STEPS[n].title)}</small></span></a><button type="button" aria-label="סגירת הכפתור">${icon('close', 'xs')}</button>`;
   pill.querySelector('button').onclick = () => { try { sessionStorage.removeItem(TOUR_RETURN_KEY); } catch (e) { /* */ } pill.remove(); };
   app.appendChild(pill);
 }

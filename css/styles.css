@@ -1107,9 +1107,13 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
 }
 
 /* back to the tour, after "לפתוח את..." */
-.tour-return { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(20px + var(--safe-b, 0px));
+.tour-return { position: fixed; z-index: 60; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 24px); bottom: calc(20px + var(--safe-b, 0px));
   display: flex; align-items: center; border-radius: 99px; background: #d4b483; box-shadow: 0 12px 30px -8px rgba(0, 0, 0, .55); animation: tour-pop .35s ease both; }
-.tour-return a { display: inline-flex; align-items: center; gap: 6px; padding: 11px 6px 11px 16px; padding-inline-start: 18px; color: #0c172a; font-weight: 700; text-decoration: none; }
+.tour-return a { display: inline-flex; align-items: center; gap: 10px; padding: 6px 8px; padding-inline-end: 4px; color: #0c172a; text-decoration: none; }
+.tour-return img { width: 46px; height: 46px; border-radius: 50%; flex: none; border: 2px solid #fffdf9; }
+.tour-return a span { display: grid; line-height: 1.25; }
+.tour-return a b { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.tour-return a small { font-size: 12.5px; opacity: .8; white-space: nowrap; }
 .tour-return button { display: grid; place-items: center; width: 36px; height: 36px; margin-inline-end: 4px; border: 0; border-radius: 50%; background: transparent; color: #0c172a; cursor: pointer; }
 .tour-return button:hover { background: rgba(12, 23, 42, .1); }
 @media (max-width: 899px) { .tour-return { bottom: calc(var(--tabbar-h, 64px) + var(--safe-b, 0px) + 14px); } }
