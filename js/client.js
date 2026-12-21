@@ -1270,9 +1270,23 @@ function tourHtml() {
     </div>
   </article>`;
 }
+// "לפתוח את..." in a step leaves the guide; a floating button brings the family back to the same step.
+const TOUR_RETURN_KEY = 'casa-tour-return';
+function tourReturnPill(app, page) {
+  let step = null;
+  try { step = sessionStorage.getItem(TOUR_RETURN_KEY); } catch (e) { /* storage blocked */ }
+  if (step === null) return;
+  if (page === 'help') { try { sessionStorage.removeItem(TOUR_RETURN_KEY); } catch (e) { /* */ } return; }
+  const pill = document.createElement('div');
+  pill.className = 'tour-return';
+  pill.innerHTML = `<a href="#/help?tour=1&step=${+step}">${icon('back', 'xs')}חזרה לסיור</a><button type="button" aria-label="סגירה">${icon('close', 'xs')}</button>`;
+  pill.querySelector('button').onclick = () => { try { sessionStorage.removeItem(TOUR_RETURN_KEY); } catch (e) { /* */ } pill.remove(); };
+  app.appendChild(pill);
+}
 function mountTour(root) {
   const el = root.querySelector('#tour');
   if (!el) return;
+  const start = Math.min(Math.max(parseInt((App.route.q || {}).step, 10) || 0, 0), TOUR_STEPS.length - 1);
   TOUR_STEPS.forEach((s) => { new Image().src = `${TOUR_IMG}${s.pose}.webp`; });
   const img = el.querySelector('.tour-char img');
   const bubble = el.querySelector('.tour-bubble');
@@ -1286,7 +1300,9 @@ function mountTour(root) {
     cur = i;
     el.dataset.pose = s.pose;
     if (!prev || prev.pose !== s.pose) { img.src = `${TOUR_IMG}${s.pose}.webp`; replay(img.parentNode, 'enter'); } else replay(img.parentNode, 'nod');
-    bubble.innerHTML = `<b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.page ? `<a href="#/${s.page}">לפתוח את "${esc(s.title)}"</a>` : ''}`;
+    bubble.innerHTML = `<b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.page ? `<a href="#/${s.page}" data-tour-open>לפתוח את "${esc(s.title)}"</a>` : ''}`;
+    const open = bubble.querySelector('[data-tour-open]');
+    if (open) open.onclick = () => { try { sessionStorage.setItem(TOUR_RETURN_KEY, String(cur)); } catch (e) { /* */ } };
     replay(bubble, 'pop');
     screen.innerHTML = s.screen();
     replay(screen, 'slide');
@@ -1312,7 +1328,8 @@ function mountTour(root) {
     x0 = null;
     if (Math.abs(dx) > 45) go(dx > 0 ? 1 : -1);
   });
-  show(0);
+  show(start);
+  if (start) requestAnimationFrame(() => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 140));
 }
 
 /* ---------- מדריך לפורטל ---------- */

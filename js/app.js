@@ -71,6 +71,7 @@ const App = {
     const main = app.querySelector('.main');
     view.mount(main);
     bindShell(app);
+    tourReturnPill(app, page);
     bindNavTabs(app, this._lastPage !== page);
     if (this._lastPage !== page) { window.scrollTo(0, 0); this._lastPage = page; }
     else if (restoreFocus && !main.contains(document.activeElement)) {
