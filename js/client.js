@@ -1222,6 +1222,99 @@ Pages.tasks = () => {
   };
 };
 
+/* ---------- סיור מונפש עם חורחה (בראש המדריך לפורטל) ---------- */
+// An illustrated Jorge (assets/img/guide/*.webp, made in Gemini 21.12.2026) walks the family through the areas.
+// Each step: a pose, a speech bubble and a small mock screen; the mock's .tp-target is what he points at.
+// When an area changes, update its step here together with HELP_AREAS below.
+const TOUR_IMG = 'assets/img/guide/';
+const tourPhone = (ic, title, body) => `<div class="tour-phone"><div class="tp-bar">${icon(ic, 'xs')}<b>${esc(title)}</b></div><div class="tp-body">${body}</div></div>`;
+const tourRow = (main, end, target) => `<div class="tp-row${target ? ' tp-target' : ''}"><span>${main}</span>${end}</div>`;
+const tourImg = (n, cls = '') => `<img class="${cls}" src="assets/img/${n}.jpg" alt="" loading="lazy">`;
+const TOUR_STEPS = [
+  { pose: 'wave', title: 'שלום!', text: 'אני חורחה מקאסה פואבלו. בדקה אחת אראה לכם מה יש באזור האישי של הפרויקט שלכם.',
+    screen: () => `<div class="tour-phone tp-hello"><img src="assets/img/logo-light.png" alt=""><b>האזור האישי שלכם</b><span>כל מה שקורה בבית, במקום אחד</span></div>` },
+  { pose: 'point', page: 'home', title: 'ראשי', text: 'כאן מתחילים: הסיכום השבועי עם תמונות, מה מתבצע בבית עכשיו ומה מחכה לכם.',
+    screen: () => tourPhone('home', 'ראשי', `<div class="tp-card tp-target"><small>הסיכום השבועי</small><i class="tp-line" style="width:85%"></i><i class="tp-line" style="width:60%"></i><div class="tp-thumbs">${tourImg('j-22')}${tourImg('j-31')}${tourImg('j-40')}</div></div>
+      <div class="tp-chips"><span class="st-chip active">חשמל</span><span class="st-chip active">אינסטלציה</span></div>`) },
+  { pose: 'point', page: 'timeline', title: 'שלבי עבודה', text: 'מה הסתיים, מה בביצוע ומה הבא בתור. אנחנו מעדכנים את זה תוך כדי העבודה.',
+    screen: () => tourPhone('timeline', 'שלבי עבודה', [['הריסה', 'done', 'הסתיים'], ['חשמל', 'active', 'בביצוע'], ['אינסטלציה', 'active', 'בביצוע'], ['ריצוף', 'future', 'טרם התחיל']]
+      .map(([n, k, l], i) => tourRow(n, `<span class="st-chip ${k}">${l}</span>`, i === 1)).join('')) },
+  { pose: 'point', page: 'photos', title: 'תמונות ויומן', text: 'תמונות וסרטונים מהשטח, עם הסבר קצר. לחיצה על תמונה מגדילה אותה.',
+    screen: () => tourPhone('photos', 'תמונות ויומן', `<div class="tp-grid">${['j-49', 'j-55', 'j-63', 'j-28', 'j-33', 'j-35'].map((n, i) => tourImg(n, i ? '' : 'tp-target')).join('')}</div>`) },
+  { pose: 'point', page: 'plans', title: 'תכניות', text: 'התכניות העדכניות תמיד למעלה. גרסאות קודמות נשמרות בצד, כדי שלא תתבלבלו.',
+    screen: () => tourPhone('plans', 'תכניות', `<div class="tp-chips"><span class="tp-pill on tp-target">הכי מעודכן</span><span class="tp-pill">גרסאות קודמות</span></div>
+      ${['תכנית חשמל', 'תכנית ריצוף', 'תכנית מטבח'].map((n) => tourRow(`${icon('plans', 'xs')} ${n}`, '<small>חדש</small>')).join('')}`) },
+  { pose: 'point', page: 'tasks', title: 'משימות ואישורים', text: 'כשצריך החלטה או אישור שלכם, זה מחכה כאן. לוחצים "לאישור", עוברים על הפרטים ומאשרים.',
+    screen: () => tourPhone('tasks', 'משימות ואישורים', tourRow('אישור תוספת: נקודת חשמל במטבח', '<span class="tp-btn tp-target">לאישור</span>') + tourRow('בחירת ברז למקלחת', '<span class="tp-btn ghost">פתיחה</span>')) },
+  { pose: 'point', page: 'finance', title: 'כספים ותשלומים', text: 'התשלומים לפי ההסכם, מה כבר שולם, התוספות והחשבוניות. הכל פתוח מולכם.',
+    screen: () => tourPhone('finance', 'כספים ותשלומים', `<div class="tp-card tp-target"><small>שולמו 4 מתוך 8 תשלומים</small><div class="tp-bar-prog"><i style="width:50%"></i></div></div>
+      ${tourRow('תשלום 4', `<span class="st-chip active">שולם</span>`)}${tourRow('תשלום 5', '<small>הבא בתור</small>')}`) },
+  { pose: 'point', page: 'documents', title: 'מסמכים והסכמים', text: 'ההסכם, ההיתרים ושאר המסמכים. אפשר לצפות, להוריד ולשלוח.',
+    screen: () => tourPhone('documents', 'מסמכים והסכמים', ['הסכם התקשרות', 'היתר בנייה', 'כתב כמויות']
+      .map((n, i) => tourRow(`${icon('documents', 'xs')} ${n}`, `<span class="tp-ico${i ? '' : ' tp-target'}">${icon('download', 'xs')}</span>`)).join('')) },
+  { pose: 'phone', title: 'טיפ קטן', text: 'הוסיפו את הפורטל למסך הבית בטלפון, וזה יהיה אצלכם כמו אפליקציה. ועל כל חידוש תקבלו התראה בפעמון שלמעלה.',
+    screen: () => `<div class="tour-phone tp-home"><div class="tp-apps">${'<i></i>'.repeat(7)}<span class="tp-app tp-target"><img src="assets/icons/icon-192.png" alt=""></span>${'<i></i>'.repeat(4)}</div><small>"הוספה למסך הבית"</small></div>` },
+  { pose: 'thumb', title: 'זהו, אתם מוכנים', text: 'בכל שאלה, אני והצוות כאן בשבילכם. שיהיה בהצלחה!',
+    screen: () => `<div class="tour-phone tp-hello"><span class="tp-done tp-target">${icon('check')}</span><b>מוכנים להתחיל</b><span>המדריך המלא נמצא כאן למטה</span></div>` },
+];
+function tourHtml() {
+  return `<article class="card tour" id="tour" tabindex="0" aria-roledescription="סיור" aria-label="סיור קצר באזור האישי">
+    <div class="tour-stage">
+      <div class="tour-main"><div class="tour-bubble" aria-live="polite"></div><div class="tour-screen"></div></div>
+      <div class="tour-char"><img alt="חורחה, מקאסה פואבלו"></div>
+    </div>
+    <div class="tour-nav">
+      <button type="button" class="btn btn-ghost btn-sm" data-tour="prev">${icon('back', 'xs')}הקודם</button>
+      <div class="tour-dots">${TOUR_STEPS.map((s, i) => `<button type="button" data-dot="${i}" aria-label="${esc(s.title)}"></button>`).join('')}</div>
+      <button type="button" class="btn btn-primary btn-sm" data-tour="next">הבא${icon('chevron', 'xs')}</button>
+    </div>
+  </article>`;
+}
+function mountTour(root) {
+  const el = root.querySelector('#tour');
+  if (!el) return;
+  TOUR_STEPS.forEach((s) => { new Image().src = `${TOUR_IMG}${s.pose}.webp`; });
+  const img = el.querySelector('.tour-char img');
+  const bubble = el.querySelector('.tour-bubble');
+  const screen = el.querySelector('.tour-screen');
+  const replay = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
+  let cur = -1;
+  const show = (i) => {
+    if (i < 0 || i >= TOUR_STEPS.length) return;
+    const s = TOUR_STEPS[i];
+    const prev = TOUR_STEPS[cur];
+    cur = i;
+    el.dataset.pose = s.pose;
+    if (!prev || prev.pose !== s.pose) { img.src = `${TOUR_IMG}${s.pose}.webp`; replay(img.parentNode, 'enter'); } else replay(img.parentNode, 'nod');
+    bubble.innerHTML = `<b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.page ? `<a href="#/${s.page}">לפתוח את "${esc(s.title)}"</a>` : ''}`;
+    replay(bubble, 'pop');
+    screen.innerHTML = s.screen();
+    replay(screen, 'slide');
+    el.querySelectorAll('[data-dot]').forEach((d, k) => d.classList.toggle('on', k === i));
+    el.querySelector('[data-tour="prev"]').disabled = i === 0;
+    const next = el.querySelector('[data-tour="next"]');
+    next.innerHTML = i === TOUR_STEPS.length - 1 ? `לדף הראשי${icon('chevron', 'xs')}` : `הבא${icon('chevron', 'xs')}`;
+  };
+  const go = (d) => {
+    if (d > 0 && cur === TOUR_STEPS.length - 1) { location.hash = '#/home'; return; }
+    show(cur + d);
+  };
+  el.querySelector('[data-tour="prev"]').onclick = () => go(-1);
+  el.querySelector('[data-tour="next"]').onclick = () => go(1);
+  el.querySelectorAll('[data-dot]').forEach((d) => (d.onclick = () => show(+d.dataset.dot)));
+  // Right-to-left: the left arrow and a swipe to the right move forward.
+  el.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') go(1); if (e.key === 'ArrowRight') go(-1); });
+  let x0 = null;
+  el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    x0 = null;
+    if (Math.abs(dx) > 45) go(dx > 0 ? 1 : -1);
+  });
+  show(0);
+}
+
 /* ---------- מדריך לפורטל ---------- */
 // For the family, once inside: what is in each area, everyday use, the home-screen icon and a forgotten password.
 // The first login (the English email) is explained in the WhatsApp message they get with the invitation.
@@ -1238,10 +1331,12 @@ const HELP_AREAS = [
   ['pros', 'בעלי מקצוע', 'בעלי המקצוע בפרויקט, עם טלפון ווואטסאפ.'],
   ['service', 'אחריות', 'האחריות על העבודות והמוצרים, ופנייה לשירות.'],
 ];
-Pages.help = () => ({
+// The tour is in preview until Jorge approves it: it shows only at #/help?tour=1.
+Pages.help = (q = {}) => ({
   title: 'מדריך לפורטל',
   html: `
     <div class="page-head"><div><h1>מדריך לפורטל</h1><p>כל מה שצריך כדי להשתמש באזור האישי של הפרויקט</p></div></div>
+    ${q.tour === '1' ? tourHtml() : ''}
     <div class="help">
       <article class="card card-pad help-wide">
         <h3>מה יש בכל אזור</h3>
@@ -1274,7 +1369,7 @@ Pages.help = () => ({
         <p style="margin-bottom:0">פונים אלינו, לחורחה או לצוות קאסה פואבלו, בטלפון או בוואטסאפ.</p>
       </article>
     </div>`,
-  mount() {},
+  mount(root) { mountTour(root); },
 });
 
 /* ---------- התראות ---------- */
