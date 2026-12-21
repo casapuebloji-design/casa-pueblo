@@ -1066,6 +1066,7 @@ async function inviteFamilyFlow() {
 // The invitation email is in English (Supabase's own wording), so each family member also gets
 // the steps in Hebrew on WhatsApp, from Jorge's phone, with a link to the guide inside the portal.
 const PORTAL_APP_URL = 'https://casapuebloji-design.github.io/casa-pueblo/app.html';
+const SITE_URL = 'casa-pueblo.co.il'; // לקוחות נכנסים דרך האתר, בכפתור "אזור אישי"
 function inviteWaText(name = '') {
   const first = String(name).trim().split(/\s+/)[0];
   return [
@@ -1074,9 +1075,9 @@ function inviteWaText(name = '') {
     ['איך נכנסים בפעם הראשונה:',
       '1. יגיע אליכם מייל מ־Casa Pueblo. הוא באנגלית. אם הוא לא בתיבה הראשית, בדקו בספאם או ב"קידומי מכירות".',
       '2. לוחצים על הקישור שבמייל. הפורטל נפתח בעברית ומבקש לבחור סיסמה.',
-      `3. בוחרים סיסמה. מעכשיו נכנסים עם המייל והסיסמה כאן: ${PORTAL_APP_URL}`].join('\n'),
+      `3. בוחרים סיסמה. מעכשיו, בכל פעם שתרצו להיכנס: גולשים לאתר שלנו, ${SITE_URL}, ולוחצים על "אזור אישי" בראש העמוד. בטלפון זה אייקון הדמות שלמעלה.`].join('\n'),
     'כדאי להוסיף אייקון למסך הבית: באייפון, ב־Safari, כפתור השיתוף ואז "הוספה למסך הבית". באנדרואיד, ב־Chrome, שלוש הנקודות ואז "הוספה למסך הבית".',
-    'הקישור במייל עובד פעם אחת. אם הוא לא עובד, נכנסים לפורטל ולוחצים "שליחת קישור כניסה למייל".',
+    'הקישור במייל עובד פעם אחת. אם הוא לא עובד, נכנסים לאזור האישי באתר ולוחצים "שליחת קישור כניסה למייל".',
     `מדריך קצר לשימוש בפורטל: ${PORTAL_APP_URL}#/help`,
     `${(TEAM.pm && TEAM.pm.name) || 'חורחה'}, קאסה פואבלו`,
   ].join('\n\n');
