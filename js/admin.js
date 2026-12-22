@@ -137,7 +137,7 @@ Pages['bo-home'] = (q) => {
     title: 'דשבורד החברה',
     html: `
       <div class="page-head"><div><h1>כל הפרויקטים</h1><p>תמונת מצב של כל הפרויקטים הפעילים</p></div>
-        ${isJorge() ? `<a class="btn btn-accent" href="#/bo-new">${icon('plus')}פרויקט חדש</a>` : ''}</div>
+        ${isJorge() ? `<div class="head-actions" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" href="#/bo-office">${icon('documents')}מסמכי המשרד</a><a class="btn btn-accent" href="#/bo-new">${icon('plus')}פרויקט חדש</a></div>` : ''}</div>
       <div class="kpis four">
         <div class="card stat"><div class="k">פרויקטים פעילים</div><div class="v">${active.length}</div></div>
         <div class="card stat"><div class="k">אישורים שממתינים ללקוחות</div><div class="v">${active.reduce((s, p) => s + p.pendingApprovals, 0)}</div></div>

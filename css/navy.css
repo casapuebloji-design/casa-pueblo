@@ -127,6 +127,7 @@
 .theme-navy .file-ico { background: rgba(255, 255, 255, .06); color: var(--ink-2); }
 .theme-navy .file-ico.pdf { background: rgba(207, 132, 88, .14); color: var(--terra-2); }
 .theme-navy .file-ico.dwg { background: rgba(92, 156, 236, .14); color: #9cc4f7; }
+.theme-navy .file-ico.doc { background: rgba(92, 130, 236, .14); color: #a9bff5; }
 .theme-navy .file-ico.xls { background: rgba(70, 190, 120, .14); color: #8fdcab; }
 .theme-navy .tl-note { background: rgba(255, 255, 255, .04); color: var(--ink-2); border-inline-start: 2px solid var(--gold); border-radius: 0 6px 6px 0; }
 .theme-navy table.t th { color: var(--muted); border-color: var(--line); }

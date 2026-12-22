@@ -438,6 +438,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .file-ico.pdf { background: #f8e4dc; color: var(--terra); }
 .file-ico.dwg { background: #e2ecf6; color: var(--navy-2); }
 .file-ico.xls { background: #e3f1e6; color: #1f7a45; }
+.file-ico.doc { background: #e2e9f7; color: #2b579a; }
 .file-ico.img { background: #efe9f7; color: #5b46a8; }
 @media (max-width: 639px) {
   .row { flex-wrap: wrap; }
