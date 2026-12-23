@@ -315,6 +315,7 @@ function invoiceForm({ keys = [], after = () => App.render() } = {}) {
         };
         const data = Store.data; // the project may have been reloaded while the window was open
         data.documents.unshift(doc);
+        Store.notify(`חשבונית חדשה מקאסה פואבלו: ${doc.title}. היא נמצאת ב"מסמכים והסכמים" ובעמוד הכספים`, 'documents');
         const mark = el.querySelector('#inv-mark');
         ks.forEach((k) => {
           const [kind, id] = k.split(':');
