@@ -24,3 +24,6 @@ alter table public.office_docs enable row level security;
 
 create policy office_docs_admin on public.office_docs
   for all using (public.is_admin()) with check (public.is_admin());
+
+-- 23.12: auto-fill. The {tags} found in a Word template, read in the browser at upload time.
+alter table public.office_docs add column if not exists fields text[];

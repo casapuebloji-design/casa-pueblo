@@ -14,7 +14,7 @@ function seedOfficeDocs() {
     row('o3', 'הצעות מחיר', 'הצעת מחיר שיפוץ דירה בטבלה', 'docx', '2026-08-24'),
     row('o4', 'כתבי כמויות', 'כתב כמויות כללי משרד', 'xlsx', '2026-08-24'),
     row('o5', 'כתבי כמויות', 'כתב כמויות כללי משרד', 'xlsx', '2026-07-21', { group_id: 'go4', superseded_at: at('2026-08-24') }),
-    row('o6', 'מכתבים והודעות', 'מכתב לחברת הביטוח לפני תחילת עבודה', 'docx', '2026-01-25'),
+    row('o6', 'מכתבים והודעות', 'מכתב לחברת הביטוח לפני תחילת עבודה', 'docx', '2026-01-25', { fields: ['תאריך', 'תאריך התחלה', 'משך', 'שם הלקוח', 'כתובת', 'שווי השיפוץ'] }),
     row('o7', 'נייר מכתבים', 'נייר מכתבים קאסה פואבלו', 'docx', '2026-03-10'),
   ];
 }
@@ -67,6 +67,8 @@ const Office = {
   async add({ file, title, cat, note }, prev) {
     const row = { cat, title, note: note || null, ext: officeExt(file ? file.name : ''), size: file ? file.size : null };
     if (prev) row.group_id = prev.group_id;
+    // A Word template with {fields} gets the "מילוי ללקוח" button.
+    if (file && row.ext === 'docx') { try { const f = await officeFields(await file.arrayBuffer()); if (f.length) row.fields = f; } catch (e) { /* not a template: no button */ } }
     if (!Store.live) {
       const list = this.list();
       if (prev) prev.superseded_at = new Date().toISOString();
@@ -168,7 +170,7 @@ function officeRow(doc) {
   const old = Office.versions(doc.group_id).length;
   const sub = [fmtDate(String(doc.created_at).slice(0, 10)), officeSize(doc.size), old ? `<button class="link-btn small" data-over="${esc(doc.group_id)}">${old === 1 ? 'גרסה קודמת אחת' : old + ' גרסאות קודמות'}</button>` : ''].filter(Boolean).join(' · ');
   return `<li class="row">${officeIco(doc.ext)}<div class="main-col"><div class="title">${esc(doc.title)}</div><div class="sub">${sub}</div>${doc.note ? `<div class="sub" style="margin-top:2px">${esc(doc.note)}</div>` : ''}</div>
-    <div class="end">${officeOpenBtn(doc)}<button class="btn btn-sm btn-ghost" data-onew="${esc(doc.id)}">${icon('upload')}גרסה חדשה</button><button class="icon-btn" aria-label="עריכה" title="עריכה" data-oedit="${esc(doc.id)}">${icon('edit')}</button></div></li>`;
+    <div class="end">${doc.fields && doc.fields.length ? `<button class="btn btn-sm btn-primary" data-ofill="${esc(doc.id)}">${icon('edit')}מילוי ללקוח</button>` : ''}${officeOpenBtn(doc)}<button class="btn btn-sm btn-ghost" data-onew="${esc(doc.id)}">${icon('upload')}גרסה חדשה</button><button class="icon-btn" aria-label="עריכה" title="עריכה" data-oedit="${esc(doc.id)}">${icon('edit')}</button></div></li>`;
 }
 
 function openOfficeUpload(prev) {
@@ -299,6 +301,125 @@ function openOfficeVersions(groupId) {
   openModal({ title: `גרסאות קודמות: ${cur ? cur.title : ''}`, body: '', onOpen: fill });
 }
 
+/* ---------- auto-fill: a Word template with {fields} becomes a client's document ----------
+   The template keeps Jorge's layout; {שם הלקוח} etc. are replaced in the browser (PizZip + docxtemplater, loaded only when needed).
+   An empty field stays a "_____" line in the document, to be filled by hand. */
+const OFFICE_LIBS = ['https://cdn.jsdelivr.net/npm/pizzip@3.3.0/dist/pizzip.min.js', 'https://cdn.jsdelivr.net/npm/docxtemplater@3.71.3/build/docxtemplater.min.js'];
+let officeLibsP = null;
+function officeLibs() {
+  return officeLibsP || (officeLibsP = OFFICE_LIBS.reduce((p, src) => p.then(() => new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = ok;
+    s.onerror = () => { officeLibsP = null; no(new Error('לא הצלחנו לטעון את רכיב המילוי. בודקים את החיבור לאינטרנט ומנסים שוב.')); };
+    document.head.appendChild(s);
+  })), Promise.resolve()));
+}
+
+// The {fields} of a .docx, in the order they appear (body, headers and footers).
+async function officeFields(buf) {
+  await officeLibs();
+  const zip = new PizZip(buf);
+  const parts = Object.keys(zip.files).filter((n) => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n));
+  const text = parts.map((n) => zip.file(n).asText().replace(/<[^>]+>/g, '')).join(' ');
+  return [...new Set([...text.matchAll(/\{([^{}]{1,40})\}/g)].map((m) => m[1].trim()).filter(Boolean))];
+}
+
+// Whom to fill for: the projects in the portal and the open items in "על הפרק".
+function officeSources() {
+  const out = [];
+  const proj = (id, name, p, family) => out.push({ key: 'p' + id, label: `פרויקט: ${name}`, client: p.client || (family ? `משפחת ${family}` : ''), address: p.address || '', start: p.start || '', end: p.handover || '', amount: p.contract || '' });
+  if (Store.live) (Live.rows || []).forEach((r) => proj(r.id, r.name, (r.data && r.data.project) || {}, r.family));
+  else if (Store.data.project) proj(1, Store.data.project.name, Store.data.project, Store.data.project.family);
+  (Leads.list() || []).filter((l) => l.status === 'lead' || l.status === 'hot' || l.status === 'won')
+    .forEach((l) => out.push({ key: 'l' + l.id, label: `על הפרק: ${l.client}`, client: l.client || '', address: l.city || '', startMonth: l.start_month || '', months: l.duration_months || '', amount: l.amount || '' }));
+  return out;
+}
+
+// What the portal already knows for a field name. Unknown names start empty.
+function officePrefill(tag, s) {
+  const t = tag.replace(/\s+/g, ' ');
+  if (/^תאריך( החתימה| המכתב)?$/.test(t)) return fmtDate(TODAY);
+  if (!s) return '';
+  const days = s.start && s.end ? daysBetween(s.start, s.end) : 0;
+  const months = s.months || (days > 0 ? Math.max(1, Math.round(days / 30.4)) : '');
+  const weeks = days > 0 ? Math.max(1, Math.round(days / 7)) : s.months ? Math.round(s.months * 4.33) : '';
+  if (t === 'שם הלקוח') return s.client || '';
+  if (t === 'כתובת') return s.address || '';
+  if (t === 'תאריך התחלה') return s.start ? fmtDate(s.start) : s.startMonth ? s.startMonth.split('-').reverse().join('/') : '';
+  if (t === 'משך') return months ? `${months} ${+months === 1 ? 'חודש' : 'חודשים'}` : '';
+  if (t === 'מספר שבועות') return weeks ? String(weeks) : '';
+  if (/^(שווי השיפוץ|סכום התמורה|סכום)$/.test(t)) return s.amount ? moneyFmt(s.amount) : '';
+  return '';
+}
+
+Office.templateBytes = async function (doc) {
+  if (!Store.live || !doc.path) throw new Error('בהדגמה אין קובץ אמיתי למילוי');
+  const { data, error } = await Live.sb.storage.from('files').download(doc.path);
+  if (error) throw error;
+  return data.arrayBuffer();
+};
+
+async function officeGenerate(doc, values) {
+  await officeLibs();
+  const tpl = new window.docxtemplater(new PizZip(await Office.templateBytes(doc)), { paragraphLoop: true, linebreaks: true, nullGetter: () => '_____' });
+  tpl.render(values);
+  const blob = tpl.getZip().generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const who = values['שם הלקוח'] || '';
+  const name = `${doc.title}${who ? ' - ' + who : ''}.docx`.replace(/[\\/:*?"<>|]+/g, '-');
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return name;
+}
+
+async function openOfficeFill(doc) {
+  officeLibs().catch(() => {}); // start loading the fill component while the form is open
+  if (Store.live && !Leads.rows) await Leads.load();
+  const srcs = officeSources();
+  openModal({
+    title: `מילוי: ${doc.title}`,
+    body: `<p class="ink-2" style="margin-top:0">בוחרים לקוח, והפרטים שכבר יש עליו בפורטל ממולאים לבד. מה שחסר משלימים כאן. שדה שנשאר ריק יופיע במסמך כקו "_____" להשלמה ביד.</p>
+      <label class="field"><span>לקוח</span><select class="input" id="off-src"><option value="">מילוי ידני</option>${srcs.map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('')}</select></label>
+      <div class="form-grid two" id="off-fields"></div><p class="form-hint" id="off-msg"></p>`,
+    foot: `<button class="btn btn-primary" id="off-go">${icon('download')}הפקת המסמך</button><button class="btn btn-ghost" data-close>ביטול</button>`,
+    onOpen(el) {
+      const box = el.querySelector('#off-fields');
+      const sel = el.querySelector('#off-src');
+      const draw = () => {
+        const s = srcs.find((x) => x.key === sel.value);
+        box.innerHTML = doc.fields.map((f, i) => `<label class="field"><span>${esc(f)}</span><input class="input" data-ff="${i}" value="${esc(officePrefill(f, s))}"></label>`).join('');
+      };
+      draw();
+      sel.onchange = draw;
+      el.querySelector('#off-go').onclick = async (ev) => {
+        const btn = ev.currentTarget;
+        if (btn.disabled) return;
+        btn.disabled = true;
+        const msg = el.querySelector('#off-msg');
+        msg.style.color = '';
+        msg.textContent = 'מכין את המסמך…';
+        const values = {};
+        doc.fields.forEach((f, i) => { const v = el.querySelector(`[data-ff="${i}"]`).value.trim(); if (v) values[f] = v; });
+        try {
+          const name = await officeGenerate(doc, values);
+          closeModal();
+          toast(`הורד: ${name}. שומרים אותו בתיקיית הלקוח`);
+        } catch (e) {
+          msg.style.color = 'var(--st-red)';
+          msg.textContent = 'ההפקה נכשלה: ' + (e.message || e);
+          btn.disabled = false;
+        }
+      };
+    },
+  });
+}
+
 Pages['bo-office'] = (q) => {
   const head = (p) => `<div class="page-head"><div><h1>מסמכי המשרד</h1><p>${p}</p></div>${isJorge() ? `<button class="btn btn-accent" id="of-add">${icon('plus')}מסמך חדש</button>` : ''}</div>`;
   if (!isJorge()) return { title: 'מסמכי המשרד', html: head('המסמכים האלה פתוחים רק לחורחה.').replace(/<button[\s\S]*<\/button>/, ''), mount() {} };
@@ -331,6 +452,7 @@ Pages['bo-office'] = (q) => {
       root.querySelectorAll('[data-onew]').forEach((b) => (b.onclick = () => openOfficeUpload(byId(b.dataset.onew))));
       root.querySelectorAll('[data-oedit]').forEach((b) => (b.onclick = () => openOfficeEdit(byId(b.dataset.oedit))));
       root.querySelectorAll('[data-over]').forEach((b) => (b.onclick = () => openOfficeVersions(b.dataset.over)));
+      root.querySelectorAll('[data-ofill]').forEach((b) => (b.onclick = () => openOfficeFill(byId(b.dataset.ofill))));
     },
   };
 };
