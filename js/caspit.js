@@ -43,7 +43,7 @@ function caspitConnectCard(st) {
     <form id="cs-form" autocomplete="off">
       <div class="form-grid two">
         <label class="field"><span>שם משתמש בכספית</span><input class="input" id="cs-user" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr"></label>
-        <label class="field"><span>סיסמה</span><input class="input" id="cs-pwd" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr"></label>
+        <label class="field"><span>סיסמה</span><span style="display:flex;gap:6px;align-items:center"><input class="input" id="cs-pwd" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" style="flex:1;min-width:0"><button class="btn btn-sm btn-ghost" type="button" id="cs-eye" aria-pressed="false">${icon('eye')}הצגה</button></span></label>
         <label class="field"><span>מספר עוסק (לא חובה)</span><input class="input" id="cs-osek" inputmode="numeric" autocomplete="off" dir="ltr"></label>
       </div>
       <button class="btn btn-primary" id="cs-connect" type="submit">${icon('link')}חיבור</button>
@@ -140,6 +140,14 @@ Pages['bo-caspit'] = () => {
     title: 'כספית',
     html: head(intro) + (st.connected ? caspitStatusCard(st) + caspitProjectsCard(st) + caspitRecentCard(st) : caspitConnectCard(st)),
     mount(root) {
+      const eye = root.querySelector('#cs-eye');
+      if (eye) eye.onclick = () => {
+        const pw = root.querySelector('#cs-pwd');
+        const show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        eye.setAttribute('aria-pressed', String(show));
+        eye.innerHTML = `${icon('eye')}${show ? 'הסתרה' : 'הצגה'}`;
+      };
       const form = root.querySelector('#cs-form');
       if (form) form.onsubmit = async (ev) => {
         ev.preventDefault();
