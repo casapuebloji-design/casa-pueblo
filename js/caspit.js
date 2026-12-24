@@ -35,15 +35,16 @@ function caspitWhen(iso) {
 }
 const caspitNo = (n) => String(n || '').replace(/^\d+\//, '');
 
-function caspitConnectCard() {
+function caspitConnectCard(st) {
   return `<article class="card card-pad" style="margin-bottom:14px">
     <h3 style="margin-top:0">חיבור לכספית</h3>
-    <p class="ink-2" style="margin-top:0">מקלידים את פרטי הכניסה לכספית פעם אחת. הם נשמרים מוצפנים בשרת ולא מוצגים שוב, גם לא כאן. המשתמש צריך להיות "מנהל חשבון" בכספית.</p>
+    ${st && st.last_error ? `<p class="small" style="color:#b02d2d;margin-top:0">${icon('alert')} ${esc(st.last_error)}</p>` : ''}
+    <p class="ink-2" style="margin-top:0">מקלידים את פרטי הכניסה לכספית פעם אחת. הם נשמרים מוצפנים בשרת ולא מוצגים שוב, גם לא כאן. המשתמש צריך להיות "מנהל חשבון" בכספית. שימו לב: אחרי כמה ניסיונות עם סיסמה שגויה כספית נועלת את המשתמש, אז כדאי לבדוק את הפרטים לפני כל ניסיון.</p>
     <form id="cs-form" autocomplete="off">
       <div class="form-grid two">
-        <label class="field"><span>שם משתמש בכספית</span><input class="input" id="cs-user" autocomplete="off" dir="ltr"></label>
-        <label class="field"><span>סיסמה</span><input class="input" id="cs-pwd" type="password" autocomplete="new-password" dir="ltr"></label>
-        <label class="field"><span>מספר עוסק</span><input class="input" id="cs-osek" inputmode="numeric" dir="ltr"></label>
+        <label class="field"><span>שם משתמש בכספית</span><input class="input" id="cs-user" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr"></label>
+        <label class="field"><span>סיסמה</span><input class="input" id="cs-pwd" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr"></label>
+        <label class="field"><span>מספר עוסק (לא חובה)</span><input class="input" id="cs-osek" inputmode="numeric" autocomplete="off" dir="ltr"></label>
       </div>
       <button class="btn btn-primary" id="cs-connect" type="submit">${icon('link')}חיבור</button>
       <span class="pp-err" id="cs-err" role="alert"></span>
@@ -55,7 +56,7 @@ function caspitStatusCard(st) {
   const last = st.last_sync_at ? `בדיקה אחרונה: ${caspitWhen(st.last_sync_at)}` : 'עוד לא הייתה בדיקה';
   return `<article class="card card-pad" style="margin-bottom:14px">
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between">
-      <div><span class="pill green">מחובר</span> <span class="ink-2">משתמש <bdi>${esc(st.caspit_user || '')}</bdi> · עוסק <bdi>${esc(st.osek || '')}</bdi></span>
+      <div><span class="pill green">מחובר</span> <span class="ink-2">משתמש <bdi>${esc(st.caspit_user || '')}</bdi>${st.osek ? ` · עוסק <bdi>${esc(st.osek)}</bdi>` : ''}</span>
         <div class="small muted" style="margin-top:6px">${last}. הפורטל בודק בכספית פעם בשעה.</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" id="cs-sync">${icon('download')}בדיקה עכשיו</button><button class="btn btn-sm btn-ghost" id="cs-off">ניתוק</button></div>
     </div>
@@ -137,7 +138,7 @@ Pages['bo-caspit'] = () => {
     mount(root) { root.querySelector('#cs-retry').onclick = () => { Caspit.st = null; App.render(); }; } };
   return {
     title: 'כספית',
-    html: head(intro) + (st.connected ? caspitStatusCard(st) + caspitProjectsCard(st) + caspitRecentCard(st) : caspitConnectCard()),
+    html: head(intro) + (st.connected ? caspitStatusCard(st) + caspitProjectsCard(st) + caspitRecentCard(st) : caspitConnectCard(st)),
     mount(root) {
       const form = root.querySelector('#cs-form');
       if (form) form.onsubmit = async (ev) => {
@@ -145,7 +146,7 @@ Pages['bo-caspit'] = () => {
         const err = root.querySelector('#cs-err');
         const btn = root.querySelector('#cs-connect');
         const user = root.querySelector('#cs-user').value.trim(), pwd = root.querySelector('#cs-pwd').value, osek = root.querySelector('#cs-osek').value.trim();
-        if (!user || !pwd || !osek) { err.textContent = 'צריך למלא את שלושת השדות.'; return; }
+        if (!user || !pwd) { err.textContent = 'צריך למלא שם משתמש וסיסמה.'; return; }
         btn.disabled = true; err.textContent = 'בודק מול כספית…';
         try { await Caspit.call('connect', { user, pwd, osek }); toast('כספית מחוברת'); App.render(); }
         catch (e) { err.textContent = e.message; btn.disabled = false; }

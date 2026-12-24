@@ -27,14 +27,40 @@ const KINDS: Record<number, { cat: string; name: string; note: (t: string) => st
 type Creds = { user: string; pwd: string; osek: string };
 type Doc = { DocumentId: string; TrxTypeId: number; Number: string; Date: string; Total: number; CustomerId: string };
 
-class CaspitError extends Error {}
-
-async function caspitToken(c: Creds): Promise<string> {
-  const r = await fetch(`${API}/Token?user=${encodeURIComponent(c.user)}&pwd=${encodeURIComponent(c.pwd)}&osekMorshe=${encodeURIComponent(c.osek)}`);
-  const t = (await r.text()).trim();
-  if (!r.ok) throw new CaspitError(r.status === 401 ? 'כספית לא אישרה את פרטי הכניסה (שם משתמש, סיסמה או מספר עוסק)' : `כספית החזירה שגיאה ${r.status}`);
-  return t.replace(/^"|"$/g, '');
+class CaspitError extends Error {
+  code: string;
+  constructor(msg: string, code = '') { super(msg); this.code = code; }
 }
+// Caspit refused the stored login itself: retrying every hour would lock the user, so the connection is dropped.
+const LOGIN_REFUSED = ['BAD_PASSWORD', 'USER_LOCKED', 'USER_DOES_NOT_EXIST', 'OSEK'];
+
+const LOGIN_WHY: Record<string, string> = {
+  USER_DOES_NOT_EXIST: 'שם המשתמש לא קיים בכספית',
+  BAD_PASSWORD: 'הסיסמה לא נכונה (או שאות גדולה/קטנה בשם המשתמש שונה)',
+};
+
+async function tokenOnce(c: Creds) {
+  const r = await fetch(`${API}/Token?user=${encodeURIComponent(c.user)}&pwd=${encodeURIComponent(c.pwd)}&osekMorshe=${encodeURIComponent(c.osek || '')}`);
+  const t = (await r.text()).trim();
+  if (r.ok) return { token: t.replace(/^"|"$/g, '') };
+  const result = (t.match(/Login Result=(\w+)/) || [])[1] || (/osekmorshe/i.test(t) ? 'OSEK' : '');
+  console.log('caspit login refused', r.status, result || t.slice(0, 80).replace(/'[^']*'/g, "'…'")); // never the password
+  return { status: r.status, result };
+}
+
+// Logs in to Caspit, once: Caspit locks a user after a few wrong passwords (USER_LOCKED), so never retry by ourselves.
+// iPads capitalise the first letter of the user name, and Caspit then answers BAD_PASSWORD: the message says so.
+async function caspitLogin(c: Creds): Promise<{ token: string; creds: Creds }> {
+  const r = await tokenOnce(c);
+  if (r.token) return { token: r.token, creds: c };
+  if (r.result === 'OSEK') throw new CaspitError('כספית לא אישרה את מספר העוסק, או שאין לחשבון רישיון ל-API. אפשר גם להשאיר את מספר העוסק ריק', 'OSEK');
+  if (r.result === 'USER_LOCKED') throw new CaspitError('המשתמש ננעל בכספית אחרי כמה ניסיונות כניסה שגויים. צריך לשחרר אותו בכספית (או דרך התמיכה שלהם) לפני שמנסים שוב', 'USER_LOCKED');
+  if (r.result === 'BAD_PASSWORD' && c.user !== c.user.toLowerCase()) throw new CaspitError('כספית לא אישרה את הכניסה: הסיסמה לא נכונה, או ששם המשתמש נכתב באות גדולה. כדאי לבדוק לפני ניסיון נוסף, כי אחרי כמה ניסיונות שגויים כספית נועלת את המשתמש', 'BAD_PASSWORD');
+  if (r.result === 'BAD_PASSWORD') throw new CaspitError('כספית לא אישרה את הכניסה: הסיסמה לא נכונה. כדאי לבדוק לפני ניסיון נוסף, כי אחרי כמה ניסיונות שגויים כספית נועלת את המשתמש', 'BAD_PASSWORD');
+  if (LOGIN_WHY[r.result!]) throw new CaspitError(`כספית לא אישרה את הכניסה: ${LOGIN_WHY[r.result!]}`, r.result);
+  throw new CaspitError(`כספית לא אישרה את הכניסה (${r.result || 'שגיאה ' + r.status})`);
+}
+const caspitToken = async (c: Creds) => (await caspitLogin(c)).token;
 
 async function caspitGet(token: string, path: string, params: Record<string, string | number> = {}) {
   const qs = new URLSearchParams({ token, ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])) });
@@ -84,7 +110,13 @@ async function sync(sb: SupabaseClient) {
   const errors: string[] = [];
   let token = '';
   try { token = await caspitToken(creds); } catch (e) {
-    await sb.from('caspit_state').update({ last_sync_at: new Date().toISOString(), last_error: String((e as Error).message) }).eq('id', 1);
+    const refused = e instanceof CaspitError && LOGIN_REFUSED.includes(e.code);
+    if (refused) {
+      await sb.rpc('caspit_set_secret', { secret_name: 'caspit_credentials', secret_value: '' });
+      await sb.from('caspit_state').update({ caspit_user: null, osek: null, connected_at: null }).eq('id', 1);
+    }
+    const msg = refused ? `החיבור נותק כי כספית סירבה לפרטי הכניסה (אולי הסיסמה שונתה). צריך להתחבר מחדש. ${(e as Error).message}` : String((e as Error).message);
+    await sb.from('caspit_state').update({ last_sync_at: new Date().toISOString(), last_error: msg }).eq('id', 1);
     throw e;
   }
   const { data: archived } = await sb.from('projects').select('id').eq('archived', true);
@@ -172,11 +204,11 @@ Deno.serve(async (req) => {
 
     if (action === 'connect') {
       const creds = { user: String(body.user || '').trim(), pwd: String(body.pwd || ''), osek: String(body.osek || '').replace(/\D/g, '') };
-      if (!creds.user || !creds.pwd || !creds.osek) return json({ error: 'צריך למלא שם משתמש, סיסמה ומספר עוסק' }, 400);
-      await caspitToken(creds); // throws with a clear message if Caspit refuses
-      const { error } = await sb.rpc('caspit_set_secret', { secret_name: 'caspit_credentials', secret_value: JSON.stringify(creds) });
+      if (!creds.user || !creds.pwd) return json({ error: 'צריך למלא שם משתמש וסיסמה' }, 400);
+      const ok = (await caspitLogin(creds)).creds; // throws with a clear message if Caspit refuses
+      const { error } = await sb.rpc('caspit_set_secret', { secret_name: 'caspit_credentials', secret_value: JSON.stringify(ok) });
       if (error) throw error;
-      await sb.from('caspit_state').update({ caspit_user: creds.user, osek: creds.osek, connected_at: new Date().toISOString(), last_error: null }).eq('id', 1);
+      await sb.from('caspit_state').update({ caspit_user: ok.user, osek: ok.osek || null, connected_at: new Date().toISOString(), last_error: null }).eq('id', 1);
       return json(await status(sb));
     }
 
