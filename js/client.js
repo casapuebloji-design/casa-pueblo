@@ -324,7 +324,7 @@ Pages.project = () => {
           <article class="card card-pad">
             <div class="card-head"><h3>שלבי העבודה</h3><a class="link-btn small" href="#/timeline">לשלבי העבודה</a></div>
             <div class="legend-status">
-              ${d.timeline.map((s) => `<span class="small">${statusPill(stageStatus(s)).replace(STATUS[stageStatus(s)][1], esc(s.name))}</span>`).join('')}
+              ${stagesInOrder(d.timeline).map((s) => `<span class="small">${statusPill(stageStatus(s)).replace(STATUS[stageStatus(s)][1], esc(s.name))}</span>`).join('')}
             </div>
           </article>
           <article class="card">
@@ -778,6 +778,12 @@ Pages.materials = (q) => {
 // Four states, actual dates only: not started, started (on), in progress (since), done (on). Several stages can run at once.
 function stageKey(s) { return stageStatus(s); }
 function stageOn(s) { return ['start', 'active'].includes(stageKey(s)); } // being worked on now
+// Display order (Jorge, 27.12.2026): done first, then started / in progress, then not started ("next in line" first).
+// Only the order shown changes; the saved order stays, and the edit board keeps it.
+function stagesInOrder(tl) {
+  const rank = (s) => { const k = stageKey(s); return k === 'done' ? 0 : stageOn(s) ? 1 : s.next ? 2 : 3; };
+  return tl.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+}
 function stageWhen(s) {
   const k = stageKey(s);
   if (k === 'done') return s.ae ? `הסתיים ${fmtDate(s.ae)}` : 'הסתיים';
@@ -806,7 +812,7 @@ Pages.timeline = () => {
       ${upNext.length ? `<div class="section-title" style="margin-top:24px"><h2>הבא בתור</h2></div>
         <div class="st-now">${upNext.map((s) => `<article class="card st-card next"><span class="st-dot"></span><div><b>${esc(s.name)}</b>${s.note ? `<p class="small" style="margin:6px 0 0">${esc(s.note)}</p>` : ''}</div></article>`).join('')}</div>` : ''}
       <div class="section-title" style="margin-top:24px"><h2>כל השלבים</h2></div>
-      <ol class="st-list card">${tl.map((s, i) => `<li class="st-row ${stageKey(s)}">
+      <ol class="st-list card">${stagesInOrder(tl).map((s, i) => `<li class="st-row ${stageKey(s)}">
         <span class="st-no">${stageKey(s) === 'done' ? icon('check') : i + 1}</span>
         <span class="st-name">${esc(s.name)}${s.note && !stageOn(s) ? `<span class="small muted">${esc(s.note)}</span>` : ''}</span>
         <span class="st-chip ${stageKey(s)}">${s.next && stageKey(s) === 'future' ? 'הבא בתור' : stageWhen(s)}</span>
@@ -1345,7 +1351,7 @@ function mountTour(root) {
 // The first login is explained in the WhatsApp message they get with the invitation.
 const HELP_AREAS = [
   ['home', 'ראשי', 'הסיכום השבועי, השלבים שבביצוע עכשיו ומה מחכה לכם.'],
-  ['timeline', 'שלבי עבודה', 'מה מתבצע בבית עכשיו, מה הסתיים ומה הבא בתור.'],
+  ['timeline', 'שלבי עבודה', 'מה מתבצע בבית עכשיו, מה הסתיים ומה הבא בתור. ברשימת כל השלבים, השלבים שהסתיימו מופיעים למעלה, אחריהם מה שבביצוע, ובסוף מה שעוד לא התחיל.'],
   ['photos', 'תמונות ויומן', 'תמונות מהשטח עם הסבר, לפי תאריך או לפי שלב. לחיצה על תמונה מגדילה אותה.'],
   ['plans', 'תכניות', '"הכי מעודכן" מציג רק את התכניות העדכניות. גרסאות קודמות נשמרות בקטגוריה, תחת "גרסאות קודמות".'],
   ['materials', 'חומרים ובחירות', 'החומרים והמוצרים של הבית, ומה עוד מחכה לבחירה שלכם.'],
