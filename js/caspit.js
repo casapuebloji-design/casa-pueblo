@@ -73,7 +73,7 @@ function caspitProjectsCard(st) {
       <div class="end"><button class="btn btn-sm ${l ? 'btn-ghost' : 'btn-primary'}" data-cslink="${esc(r.id)}">${icon('link')}${l ? 'החלפה' : 'שיוך לקוח'}</button>${l ? `<button class="btn btn-sm btn-ghost" data-csunlink="${esc(r.id)}">ביטול שיוך</button>` : ''}</div></li>`;
   }).join('');
   return `<article class="card" style="margin-bottom:14px"><div class="card-pad" style="padding-bottom:6px"><h3 style="margin:0">פרויקטים ולקוחות בכספית</h3>
-    <p class="small muted" style="margin:6px 0 0">בשיוך, המסמכים שכבר קיימים בכספית ללקוח לא עולים. מעכשיו כל חשבונית, קבלה או הזמנת עבודה חדשה שתפיק לו עולה לפורטל, והלקוח מקבל התראה בפעמון.</p></div>
+    <p class="small muted" style="margin:6px 0 0">בשיוך, המסמכים שכבר קיימים בכספית ללקוח לא עולים. מעכשיו כל חשבונית, קבלה או הזמנת עבודה חדשה שתפיק לו עולה לפורטל, והלקוח מקבל התראה בפעמון (ומייל, אם השליחה פעילה ב"מיילים ללקוחות").</p></div>
     <ul class="rows">${rows || '<li class="row"><div class="main-col muted">אין פרויקטים פעילים</div></li>'}</ul></article>`;
 }
 

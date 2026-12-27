@@ -26,6 +26,7 @@ const STAFF_NAV = [
   ['bo-weekly', 'send', 'סיכום שבועי'],
   ['bo-office', 'documents', 'מסמכי המשרד'],
   ['bo-caspit', 'receipt', 'כספית'],
+  ['bo-mail', 'mail', 'מיילים ללקוחות'],
   ['bo-new', 'plus', 'פרויקט חדש'],
   ['bo-perms', 'key', 'הרשאות'],
   ['bo-audit', 'history', 'יומן פעילות'],
@@ -403,7 +404,7 @@ function shellView(page, view, staff) {
     </div>`;
   }
   const sidebar = staff
-    ? `<div class="nav-group">BACK OFFICE</div><nav>${STAFF_NAV.filter((n) => (!['bo-new', 'bo-office', 'bo-caspit'].includes(n[0]) || isJorge()) && (n[0] !== 'bo-caspit' || Store.live)).map((n) => navLink(n, page, n[0] === 'bo-leads' ? siteLeadsNew() : 0)).join('')}</nav>`
+    ? `<div class="nav-group">BACK OFFICE</div><nav>${STAFF_NAV.filter((n) => (!['bo-new', 'bo-office', 'bo-caspit', 'bo-mail'].includes(n[0]) || isJorge()) && (!['bo-caspit', 'bo-mail'].includes(n[0]) || Store.live)).map((n) => navLink(n, page, n[0] === 'bo-leads' ? siteLeadsNew() : 0)).join('')}</nav>`
     : `<nav>${CLIENT_NAV.map((n) => `${NAV_GROUPS[n[0]] ? `</nav><div class="nav-group">${NAV_GROUPS[n[0]]}</div><nav>` : ''}${navLink(n, page, n[0] === 'tasks' ? tasks : 0)}`).join('')}</nav>
        <div class="nav-group">עזרה</div>
        <nav>${navLink(CLIENT_EXTRA[0], page)}${navLink(CLIENT_EXTRA[1], page, unread)}</nav>`;
