@@ -204,8 +204,8 @@ Pages.home = () => {
             <div>
               <div class="lbl">${actives.length > 1 ? 'בביצוע עכשיו' : 'שלב נוכחי'}</div>
               <div class="val" ${actives.length > 2 ? 'style="font-size:19px;line-height:1.35"' : ''}>${actives.length ? esc(actives.map((s) => s.name).join(' · ')) : esc(p.stage)}</div>
-              <div class="stage-steps" aria-hidden="true">${d.timeline.map((s) => `<i class="${stageStatus(s)}" title="${esc(s.name)}"></i>`).join('')}</div>
-              ${d.timeline.length ? `<div class="stage-names"><span>${esc(d.timeline[0].name)}</span><span>${esc(d.timeline[d.timeline.length - 1].name)}</span></div>` : ''}
+              <div class="stage-steps" aria-hidden="true">${stagesInOrder(d.timeline).map((s) => `<i class="${stageStatus(s)}" title="${esc(s.name)}"></i>`).join('')}</div>
+              ${d.timeline.length ? (() => { const o = stagesInOrder(d.timeline); return `<div class="stage-names"><span>${esc(o[0].name)}</span><span>${esc(o[o.length - 1].name)}</span></div>`; })() : ''}
             </div>
           </div>
         </div>
@@ -778,12 +778,13 @@ Pages.materials = (q) => {
 // Four states, actual dates only: not started, started (on), in progress (since), done (on). Several stages can run at once.
 function stageKey(s) { return stageStatus(s); }
 function stageOn(s) { return ['start', 'active'].includes(stageKey(s)); } // being worked on now
-// Display order (Jorge, 27.12.2026): done first, then started / in progress, then not started ("next in line" first).
-// Only the order shown changes; the saved order stays, and the edit board keeps it.
-function stagesInOrder(tl) {
+// Display order (Jorge, 27.12.2026; 28.12.2026 also the edit board and the home progress bar): done first, then started /
+// in progress, then not started ("next in line" first). Only the order shown changes; the saved order stays.
+function stageOrder(tl) { // positions in tl, in display order
   const rank = (s) => { const k = stageKey(s); return k === 'done' ? 0 : stageOn(s) ? 1 : s.next ? 2 : 3; };
-  return tl.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  return tl.map((s, i) => i).sort((a, b) => rank(tl[a]) - rank(tl[b]) || a - b);
 }
+function stagesInOrder(tl) { return stageOrder(tl).map((i) => tl[i]); }
 function stageWhen(s) {
   const k = stageKey(s);
   if (k === 'done') return s.ae ? `הסתיים ${fmtDate(s.ae)}` : 'הסתיים';
@@ -1351,7 +1352,7 @@ function mountTour(root) {
 // The first login is explained in the WhatsApp message they get with the invitation.
 const HELP_AREAS = [
   ['home', 'ראשי', 'הסיכום השבועי, השלבים שבביצוע עכשיו ומה מחכה לכם.'],
-  ['timeline', 'שלבי עבודה', 'מה מתבצע בבית עכשיו, מה הסתיים ומה הבא בתור. ברשימת כל השלבים, השלבים שהסתיימו מופיעים למעלה, אחריהם מה שבביצוע, ובסוף מה שעוד לא התחיל.'],
+  ['timeline', 'שלבי עבודה', 'מה מתבצע בבית עכשיו, מה הסתיים ומה הבא בתור. ברשימת כל השלבים, וגם בפס ההתקדמות בדף הראשי, השלבים שהסתיימו מופיעים ראשונים, אחריהם מה שבביצוע, ובסוף מה שעוד לא התחיל.'],
   ['photos', 'תמונות ויומן', 'תמונות מהשטח עם הסבר, לפי תאריך או לפי שלב. לחיצה על תמונה מגדילה אותה.'],
   ['plans', 'תכניות', '"הכי מעודכן" מציג רק את התכניות העדכניות. גרסאות קודמות נשמרות בקטגוריה, תחת "גרסאות קודמות".'],
   ['materials', 'חומרים ובחירות', 'החומרים והמוצרים של הבית, ומה עוד מחכה לבחירה שלכם.'],

@@ -464,13 +464,15 @@ function stagesBoard(rows = Store.data.timeline.map((s) => ({ ...s, status: stag
     foot: `<button class="btn btn-primary" id="sb-save">${icon('check')}שמירה</button><button class="btn btn-ghost" id="sb-pick">${icon('edit')}בחירת שלבים</button><button class="btn btn-ghost" data-close>ביטול</button>`,
     onOpen(el) {
       const box = el.querySelector('#sb-rows');
+      // done on top, then in progress, then not started. Fixed while the window is open, so a row does not jump away when its state is clicked.
+      const order = stageOrder(rows);
       const collect = () => {
         box.querySelectorAll('[data-nx]').forEach((c) => { rows[c.dataset.nx].next = c.checked; });
         box.querySelectorAll('[data-d]').forEach((inp) => { const [i, k] = inp.dataset.d.split(':'); rows[i][k] = inp.value || null; });
         box.querySelectorAll('[data-n]').forEach((inp) => { rows[inp.dataset.n].note = inp.value.trim(); });
       };
       const draw = () => {
-        box.innerHTML = rows.length ? rows.map(rowHtml).join('') : '<div class="empty">אין שלבים בפרויקט. לוחצים "בחירת שלבים".</div>';
+        box.innerHTML = rows.length ? order.map((i) => rowHtml(rows[i], i)).join('') : '<div class="empty">אין שלבים בפרויקט. לוחצים "בחירת שלבים".</div>';
         box.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => {
           collect();
           const [i, k] = b.dataset.st.split(':');
