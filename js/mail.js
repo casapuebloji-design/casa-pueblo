@@ -18,7 +18,10 @@ const DocMail = {
     if (data && 'key_set' in data) this.st = data;
     return data;
   },
-  async load() {
+  // A page that is still loading calls load() on every render. While a load is running, hand back the same promise,
+  // so the page waits for it instead of re-rendering in an endless loop (the browser froze on refresh, 28.12.2026).
+  load() { if (!this._p) this._p = this._load().finally(() => { this._p = null; }); return this._p; },
+  async _load() {
     if (this.loading) return;
     this.loading = true;
     try { await this.call('status'); } catch (e) { this.st = { error: e.message }; } finally { this.loading = false; }
