@@ -38,7 +38,7 @@ function emailHtml(doc: any, project: string, attached: boolean): string {
     .filter(([, v]) => v)
     .map(([k, v]) => {
       const val = k === 'סכום' ? `<span dir="ltr" style="unicode-bidi:embed;white-space:nowrap">\u202A${esc(v)}\u202C</span>` : esc(v);
-      return `<tr><td style="padding:6px 0 6px 18px;color:#6b7280;white-space:nowrap;${FONT}">${esc(k)}</td><td style="padding:6px 0;font-weight:bold;color:#1e3554;${FONT}">${val}</td></tr>`;
+      return `<tr><td style="padding:6px 0 6px 18px;border:0;color:#6b7280;white-space:nowrap;${FONT}">${esc(k)}</td><td style="padding:6px 0;border:0;font-weight:bold;color:#1e3554;${FONT}">${val}</td></tr>`;
     }).join('');
   // Built from tables: Outlook on Windows draws backgrounds and padding only on table cells, not on <div>s.
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f5f3ef">
@@ -48,10 +48,10 @@ function emailHtml(doc: any, project: string, attached: boolean): string {
     <img src="${LOGO}" alt="CASA PUEBLO" width="170" style="display:block;margin:0 0 18px auto;width:170px;max-width:170px;height:auto;border:0">
     <h1 style="font-size:20px;font-weight:normal;color:#1e3554;margin:0 0 14px;${FONT}">${esc(headline)}</h1>
     <p style="margin:0 0 12px">שלום,</p>
-    <table role="presentation" dir="rtl" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 14px;font-size:15px;${FONT}">${rows}</table>
+    <table role="presentation" dir="rtl" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;font-size:15px;border:0;${FONT}">${rows}</table>
     <p style="margin:0 0 20px">${attached ? 'המסמך מצורף למייל הזה, והוא שמור גם' : 'המסמך שמור'} באזור האישי שלכם בפורטל, בעמוד "מסמכים והסכמים".</p>
-    <table role="presentation" dir="rtl" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px"><tr><td bgcolor="#1e3554" style="background:#1e3554;border-radius:999px;padding:10px 24px;line-height:20px;mso-line-height-rule:exactly;${FONT}"><a href="${PORTAL}#/documents" style="color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;line-height:20px;${FONT}">לצפייה בפורטל</a></td></tr></table>
-    <p style="margin:0;color:#4b5563;font-size:14px">לשאלות אפשר פשוט להשיב למייל הזה.</p>
+    <table role="presentation" dir="rtl" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#1e3554" style="background:#1e3554;border-radius:999px;padding:10px 24px;line-height:20px;mso-line-height-rule:exactly;${FONT}"><a href="${PORTAL}#/documents" style="color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;line-height:20px;${FONT}">לצפייה בפורטל</a></td></tr></table>
+    <p style="margin:22px 0 0;color:#4b5563;font-size:14px">לשאלות אפשר פשוט להשיב למייל הזה.</p>
   </td></tr>
   <tr><td dir="rtl" style="padding:16px 4px 0;text-align:right;font-size:13px;color:#6b7280;${FONT}">חורחה עברין · CASA PUEBLO · <span dir="ltr">052-6248756</span> · <a href="https://www.casa-pueblo.co.il" style="color:#b5562f;white-space:nowrap">casa-pueblo.co.il</a></td></tr>
 </table>
