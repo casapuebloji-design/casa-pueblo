@@ -74,7 +74,7 @@ function quoteDocPage() {
   return {
     title: 'המסמך ללקוח',
     // @page lives inside this view, so it never affects printing from other screens.
-    html: `<style>@page { size: A4; margin: 14mm 14mm 17mm; @bottom-center { content: "CASA PUEBLO  ·  " counter(page) " / " counter(pages); font: 9pt Assistant, Arial, sans-serif; color: #1e3554; } }</style>
+    html: `<style>@page { size: A4; margin: 14mm 14mm 17mm; @bottom-center { content: "CASA PUEBLO  ·  " counter(page) " / " counter(pages); font: 9pt Assistant, Arial, sans-serif; color: #1f4e79; } }</style>
       <div class="qd-bar"><div class="page-head"><div><a class="link-btn small" href="${back}">חזרה לעריכה</a><h1>המסמך ללקוח</h1><p>כך הלקוח יראה את ההצעה, בלי עלויות ובלי רווחים.</p></div>
         <div class="head-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-accent" id="qd-pdf" ${m.chapters.length ? '' : 'disabled'}>${icon('download')}PDF</button><button class="btn btn-ghost" id="qd-word" ${m.chapters.length ? '' : 'disabled'}>${icon('download')}Word</button></div></div>
         ${warn.length ? `<div class="qt-warn"><b>כדאי לבדוק לפני ששולחים</b>${warn.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : ''}
@@ -120,7 +120,7 @@ function quoteDocxLib() {
 
 async function quoteDocWord(m) {
   const [logo] = await Promise.all([fetch('assets/img/logo-doc.png').then((r) => { if (!r.ok) throw new Error('הלוגו לא נטען'); return r.arrayBuffer(); }), quoteDocxLib()]);
-  const D = window.docx, NAVY = '1E3554', FULL = 10200;
+  const D = window.docx, NAVY = '1E3554', BLUE = '1F4E79', FULL = 10200;
   const png = new DataView(logo), LOGO_H = Math.round(210 * png.getUint32(20) / png.getUint32(16));
   const run = (text, o = {}) => new D.TextRun({ text, rightToLeft: true, ...o });
   const para = (text, { r = {}, ...o } = {}) => new D.Paragraph({ bidirectional: true, children: Array.isArray(text) ? text : [run(text, r)], ...o });
@@ -128,52 +128,52 @@ async function quoteDocWord(m) {
   const cell = (text, w, { r = {}, fill, bottom = line, span, note, keep } = {}) => new D.TableCell({
     width: { size: w, type: D.WidthType.DXA }, columnSpan: span, borders: { top: none, left: none, right: none, bottom },
     margins: { top: 60, bottom: 60, left: 90, right: 90 }, ...(fill ? { shading: { type: D.ShadingType.CLEAR, color: 'auto', fill } } : {}),
-    children: [para(text, { r, keepNext: keep }), ...(note ? [para(note, { keepNext: keep, r: { size: 17, color: NAVY } })] : [])],
+    children: [para(text, { r, keepNext: keep }), ...(note ? [para(note, { keepNext: keep, r: { size: 17, color: BLUE } })] : [])],
   });
   const row = (cells, o = {}) => new D.TableRow({ cantSplit: true, children: cells, ...o });
   const table = (cols, rows) => new D.Table({ visuallyRightToLeft: true, layout: D.TableLayoutType.FIXED, borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none }, width: { size: FULL, type: D.WidthType.DXA }, columnWidths: cols, rows });
   const head = (cols, names) => row(names.map((t, i) => cell(t, cols[i], { fill: NAVY, r: { bold: true, color: 'FFFFFF', size: 19 } })), { tableHeader: true });
   const sum = (cols, label, total) => row([cell(label, FULL - cols.at(-1), { span: cols.length - 1, fill: 'F8F6F2', bottom: thick, r: { bold: true } }), cell(total, cols.at(-1), { fill: 'F8F6F2', bottom: thick, r: { bold: true } })]);
-  const h2 = (t) => para(t, { heading: D.HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 360, after: 80 }, r: { size: 28, color: NAVY } });
+  const h2 = (t) => para(t, { heading: D.HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 360, after: 80 }, r: { size: 28, color: BLUE } });
   const mark = () => new D.Paragraph({ bidirectional: true, children: [new D.ImageRun({ type: 'png', data: logo, transformation: { width: 210, height: LOGO_H } })], spacing: { after: 200 } });
 
   const chapter = (c) => {
     const out = [h2(`${c.n}. ${c.name}`)];
-    if (c.desc) out.push(para(c.desc, { keepNext: true, spacing: { after: 120 }, r: { size: 20, color: '1E3554' } }));
+    if (c.desc) out.push(para(c.desc, { keepNext: true, spacing: { after: 120 }, r: { size: 20, color: BLUE } }));
     const items = c.mode === 'items', cols = items ? [4700, 1600, 1000, 1400, 1500] : [600, 7900, 1700];
     const rows = [];
     if (c.rows.length) rows.push(items ? head(cols, ['תיאור העבודה', 'יחידה', 'כמות', 'מחיר יחידה', 'סה"כ']) : row([cell('#', cols[0], { fill: NAVY, r: { bold: true, color: 'FFFFFF', size: 19 } }), cell('תיאור', cols[1] + cols[2], { span: 2, fill: NAVY, r: { bold: true, color: 'FFFFFF', size: 19 } })], { tableHeader: true }));
     let g = '';
     c.rows.forEach((x, i) => {
       const keep = i === c.rows.length - 1; // the last row stays with the total
-      if (x.g !== g) rows.push(row([cell(x.g, FULL, { span: cols.length, keep: true, r: { bold: true, color: '1E3554' } })]));
+      if (x.g !== g) rows.push(row([cell(x.g, FULL, { span: cols.length, keep: true, r: { bold: true, color: BLUE } })]));
       g = x.g;
       rows.push(row(items ? [cell(x.t, cols[0], { note: x.note, keep }), cell(x.u, cols[1]), cell(x.q, cols[2]), cell(x.p, cols[3]), cell(x.s, cols[4])]
-        : [cell(String(i + 1), cols[0], { r: { color: NAVY } }), cell(x.t, cols[1] + cols[2], { span: 2, note: x.note, keep })]));
+        : [cell(String(i + 1), cols[0], { r: { color: BLUE } }), cell(x.t, cols[1] + cols[2], { span: 2, note: x.note, keep })]));
     });
     rows.push(sum(cols, `סה"כ ${c.name}`, qMoney(c.total)));
     out.push(table(cols, rows));
-    if (c.extra) out.push(para(c.extra, { spacing: { before: 100 }, r: { size: 19, color: '1E3554' } }));
+    if (c.extra) out.push(para(c.extra, { spacing: { before: 100 }, r: { size: 19, color: BLUE } }));
     return out;
   };
   const tc = [7800, 2400];
   const total = table(tc, [...m.chapters.map((c) => row([cell(`${c.n}. ${c.name}`, tc[0]), cell(qMoney(c.total), tc[1])])),
     sum(tc, 'סה"כ לפני מע"מ', qMoney(m.net)), row([cell(`מע"מ ${m.rate}%`, tc[0]), cell(qMoney(m.vat), tc[1])]), sum(tc, 'סה"כ כולל מע"מ', qMoney(m.gross))]);
 
-  const letter = m.intro ? [mark(), para(m.date, { spacing: { after: 240 }, r: { color: NAVY } }),
+  const letter = m.intro ? [mark(), para(m.date, { spacing: { after: 240 }, r: { color: BLUE } }),
     ...m.intro.split('\n').map((t) => para(t, { spacing: { after: 60, line: 340 }, r: { size: 24 } })),
-    para([run(`${QUOTE_FIRM.address} · `, { color: NAVY, size: 18 }), new D.TextRun({ text: `${QUOTE_FIRM.phone} · ${QUOTE_FIRM.email} · ${QUOTE_FIRM.site}`, color: NAVY, size: 18 })], { spacing: { before: 480 } })] : [];
+    para([run(`${QUOTE_FIRM.address} · `, { color: BLUE, size: 18 }), new D.TextRun({ text: `${QUOTE_FIRM.phone} · ${QUOTE_FIRM.email} · ${QUOTE_FIRM.site}`, color: BLUE, size: 18 })], { spacing: { before: 480 } })] : [];
   const doc = new D.Document({
     creator: 'CASA PUEBLO', title: quoteDocName(m),
-    styles: { default: { document: { run: { font: 'Arial', size: 21, color: '1E3554' } } } },
+    styles: { default: { document: { run: { font: 'Arial', size: 21, color: BLUE } } } },
     numbering: { config: [{ reference: 'n', levels: [{ level: 0, format: D.LevelFormat.BULLET, text: '•', alignment: D.AlignmentType.START, style: { paragraph: { indent: { start: 360, hanging: 240 } } } }] }] },
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 850, bottom: 900, left: 850, right: 850 } } },
-      footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ children: ['CASA PUEBLO  ·  ', D.PageNumber.CURRENT, ' / ', D.PageNumber.TOTAL_PAGES], size: 17, color: NAVY })] })] }) },
+      footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ children: ['CASA PUEBLO  ·  ', D.PageNumber.CURRENT, ' / ', D.PageNumber.TOTAL_PAGES], size: 17, color: BLUE })] })] }) },
       children: [...letter,
         new D.Paragraph({ bidirectional: true, pageBreakBefore: !!m.intro, children: [new D.ImageRun({ type: 'png', data: logo, transformation: { width: 210, height: LOGO_H } })], spacing: { after: 200 } }),
-        para('הצעת מחיר לעבודות שיפוץ', { heading: D.HeadingLevel.HEADING_1, spacing: { after: 60 }, r: { size: 38, color: NAVY, bold: true } }),
-        para([m.client, m.address, m.date].filter(Boolean).join(' · '), { r: { color: NAVY } }),
+        para('הצעת מחיר לעבודות שיפוץ', { heading: D.HeadingLevel.HEADING_1, spacing: { after: 60 }, r: { size: 38, color: BLUE, bold: true } }),
+        para([m.client, m.address, m.date].filter(Boolean).join(' · '), { r: { color: BLUE } }),
         ...m.chapters.flatMap(chapter), h2('סיכום ההצעה'), total,
         ...(m.notes.length ? [h2('הערות כלליות'), ...m.notes.map((t) => para(t, { numbering: { reference: 'n', level: 0 }, spacing: { after: 60 } }))] : [])],
     }],
