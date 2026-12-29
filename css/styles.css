@@ -1118,3 +1118,55 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
 .tour-return button { display: grid; place-items: center; width: 36px; height: 36px; margin-inline-end: 4px; border: 0; border-radius: 50%; background: transparent; color: #0c172a; cursor: pointer; }
 .tour-return button:hover { background: rgba(12, 23, 42, .1); }
 @media (max-width: 899px) { .tour-return { bottom: calc(var(--tabbar-h, 64px) + var(--safe-b, 0px) + 14px); } }
+
+/* ---------- הצעות מחיר (js/quotes.js) ---------- */
+.qt-grid { display: grid; gap: 18px; align-items: start; }
+@media (min-width: 1100px) { .qt-grid { grid-template-columns: minmax(0, 1fr) 290px; } .qt-side { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; } }
+.qt-status { font-size: 13px; color: var(--ink-2); margin: 4px 0 0; }
+.qt-status.bad { color: var(--st-red); font-weight: 600; }
+.qt-f { display: grid; gap: 3px; min-width: 0; }
+.qt-f > span { font-size: 12px; color: var(--ink-2); }
+.qt-f.n { width: 88px; } .qt-f.u { width: 96px; } .qt-f.pct { width: 66px; } .qt-f.w { width: 190px; }
+.qt-f b { padding: 9px 0; white-space: nowrap; }
+.qt-f .input, .qt-item .input, .qt-cl .input { padding: 8px 9px; min-height: 40px; }
+.qt-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.qt-intro { margin-bottom: 12px; } .qt-intro summary { cursor: pointer; font-weight: 600; } .qt-intro textarea { margin-top: 10px; line-height: 1.6; }
+.qt-ch { margin-bottom: 10px; } .qt-ch.off { opacity: .6; }
+.hide-off .qt-ch.off { display: none; }
+.qt-head { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+.qt-name { flex: 1; min-width: 0; background: none; border: 0; padding: 8px 0; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.qt-name:disabled { cursor: default; }
+.qt-name span { display: block; font-size: 18px; color: var(--navy); } .qt-name small { color: var(--ink-2); font-size: 13px; }
+.qt-sum { white-space: nowrap; color: var(--navy); font-size: 17px; }
+.qt-arr { font-size: 22px; color: var(--ink-2); width: 16px; text-align: center; }
+.qt-sw { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; min-height: 40px; }
+.qt-sw input, .qt-chk, .qt-note input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--terra); flex: none; }
+.qt-body { padding: 14px 16px 18px; border-top: 1px solid var(--line); display: grid; gap: 12px; justify-items: stretch; }
+.qt-body > .btn { justify-self: start; } .qt-mode { max-width: 260px; }
+.qt-g { margin: 10px 0 0; font-size: 15px; color: var(--terra); min-height: 1px; }
+.qt-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.qt-item > .qt-txt:first-child { grid-column: 1 / 3; }
+.qt-item.off .qt-txt, .qt-item.off .qt-nums { opacity: .45; }
+.qt-chk { margin-top: 10px; }
+.qt-txt textarea { resize: none; overflow: hidden; line-height: 1.45; } .qt-txt .note { margin-top: 5px; font-size: 14px; }
+.qt-nums { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.qt-item .qt-nums { grid-column: 2 / -1; grid-row: 2; min-width: 0; }
+.qt-item > .qt-txt:first-child ~ .qt-nums { grid-column: 1 / -1; } .qt-item > .qt-nums:empty { display: none; }
+.qt-body .field { margin: 0; } .qt-body .field textarea { min-height: 0; }
+.qt-tools { grid-column: 3; grid-row: 1; display: flex; gap: 12px; padding-top: 10px; }
+.qt-box { background: var(--sand); border-radius: 12px; padding: 12px 14px; } .qt-box p { margin: 0 0 8px; }
+.qt-calc { background: var(--navy-soft); border-radius: 12px; padding: 10px 14px; } .qt-calc summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.qt-cl { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 8px; } .qt-cl > .input { flex: 1 1 160px; min-width: 0; }
+.qt-calc-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 12px; } .qt-calc-sum { padding: 9px 0; }
+.qt-addch { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; } .qt-addch .input { width: auto; }
+.qt-notes h3 { margin: 0 0 8px; } .qt-note { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; } .qt-note input[type=checkbox] { margin-top: 10px; } .qt-note p { margin: 8px 0; }
+.qt-chdel { justify-self: start; color: var(--st-red); }
+.qt-side h2 { margin: 0 0 8px; font-size: 20px; }
+.qt-line { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 14px; } .qt-line span:last-child { white-space: nowrap; }
+.qt-line.t { border-top: 1px solid var(--line-2); margin-top: 6px; padding-top: 9px; font-weight: 600; }
+.qt-line.big { border-top: 2px solid var(--navy); margin-top: 4px; padding-top: 9px; font-size: 17px; font-weight: 700; color: var(--navy); }
+.qt-warn { background: var(--st-yellow-bg); border-radius: 10px; padding: 10px 12px; margin-top: 12px; font-size: 13px; }
+@media (max-width: 860px) {
+  .qt-tools { grid-column: 2 / -1; grid-row: 3; padding-top: 0; } .qt-txt { grid-column: 2 / -1; }
+  .qt-f.n, .qt-f.u { width: 78px; } .qt-head { padding: 6px 12px; } .qt-body { padding: 12px; }
+}
