@@ -23,6 +23,11 @@ const qCalc = (c) => (c.calc || []).reduce((r, l) => {
   const cost = qNum(l.q) * qNum(l.c);
   return { cost: r.cost + cost, price: r.price + (qHas(l.p) ? qNum(l.q) * qNum(l.p) : cost * (1 + qNum(c.pct) / 100)) };
 }, { cost: 0, price: 0 });
+// Price-list items of this chapter that are not in the quote (deleted from it, or added to the list later).
+function qLeft(c) {
+  const src = Quotes.cat && Quotes.cat.data.chapters.find((x) => x.id === c.cid);
+  return src ? src.items.filter((i) => !c.items.some((it) => it.id === i.id)) : [];
+}
 // Items that have a quantity but no price: they would silently count as zero.
 const qMissing = (d) => d.chs.flatMap((c) => (!c.on ? [] : c.mode === 'items' ? c.items.filter((it) => it.on !== false && qNum(it.q) && !qPrice(it)).map((it) => `${c.name}: ${it.t || 'סעיף בלי תיאור'}`) : []));
 // "The client supplies" grows with whatever this quote does not include.
@@ -198,7 +203,7 @@ function quoteChapterHtml(c, cat) {
         <label class="field"><span>רשימת הפריטים, בלי מחירים (מופיע ללקוח)</span><textarea class="input" rows="4" data-ch="spec" placeholder="שורה לכל פריט. בשלב הבא הרשימה תיבנה לבד מקובץ הספק.">${esc(c.spec || '')}</textarea></label>`)
         : `${shown.map((it) => { const h = (it.g || '') !== g && (it.g || g) ? `<h4 class="qt-g">${esc(it.g || '')}</h4>` : ''; g = it.g || ''; return h + quoteItemRow(it, c.mode, cat); }).join('')}
         ${c.mode === 'items' && !cat ? '<p class="small muted">סעיף בלי כמות לא יופיע במסמך ללקוח.</p>' : ''}
-        <button class="btn btn-sm btn-ghost" data-act="add">${icon('plus')}סעיף חדש</button>`}
+        <div class="qt-addch" style="margin:0"><button class="btn btn-sm btn-ghost" data-act="add">${icon('plus')}סעיף חדש</button>${!cat && qLeft(c).length ? `<button class="btn btn-sm btn-ghost" data-act="pick">${icon('list')}הוספת סעיף מהמחירון (${qLeft(c).length})</button>` : ''}</div>`}
       ${c.mode === 'lump' ? `${cat ? '' : `<div class="qt-box lump">${qField('מחיר לכל הפרק, לפני מע"מ', 'inputmode="decimal" data-ch="lump"', c.lump, 'w')}</div>`}${quoteCalcHtml(c, cat)}` : ''}
       ${cat || c.free ? `<button class="link-btn small qt-chdel" data-act="chdel">מחיקת הפרק ${cat ? 'מהמחירון' : 'מההצעה'}</button>` : ''}
     </div>` : ''}
@@ -269,6 +274,7 @@ function mountQuoteEditor(root, { cat = false } = {}) {
     if (!b) return;
     const c = chOf(b), it = itOf(b, c), a = b.dataset.act;
     if (a === 'toggle') { Quotes.open.has(c.id) ? Quotes.open.delete(c.id) : Quotes.open.add(c.id); redraw(c); return; }
+    if (a === 'pick') { quotePickItems(c, () => { redraw(c); save(); }); return; }
     const focusItem = (id, k) => { const el = box.querySelector(`[data-it="${id}"] [data-k="${k}"]`); if (el) el.focus(); };
     if (a === 'add') {
       const last = c.items[c.items.length - 1];
@@ -290,6 +296,27 @@ function mountQuoteEditor(root, { cat = false } = {}) {
   });
   draw();
   return { draw, sums };
+}
+
+function quotePickItems(c, done) {
+  const left = qLeft(c);
+  openModal({
+    title: `הוספה מהמחירון: ${c.name}`,
+    body: `<div class="qt-pick">${left.map((i) => `<label><input type="checkbox" value="${esc(i.id)}"><span>${esc(i.t)}${i.g ? ` <span class="small muted">${esc(i.g)}</span>` : ''}</span></label>`).join('')}</div>`,
+    foot: '<button class="btn btn-primary" id="qp-ok">הוספה להצעה</button><button class="btn btn-ghost" data-close>ביטול</button>',
+    onOpen(el) {
+      el.querySelector('#qp-ok').onclick = () => {
+        const ids = [...el.querySelectorAll('.qt-pick input:checked')].map((x) => x.value);
+        left.filter((i) => ids.includes(i.id)).forEach((i) => {
+          // next to the other items of its group
+          const at = c.items.map((it) => it.g || '').lastIndexOf(i.g || '');
+          c.items.splice(at < 0 ? c.items.length : at + 1, 0, { ...quoteCopy(i), on: true, q: '' });
+        });
+        closeModal();
+        if (ids.length) done();
+      };
+    },
+  });
 }
 
 /* ---------- pages ---------- */
@@ -350,7 +377,7 @@ function quoteEditPage() {
   return {
     title: 'הצעת מחיר',
     html: `<div class="page-head"><div><a class="link-btn small" href="#/bo-quotes">כל ההצעות</a><h1 id="qt-title">${esc(r.client || 'הצעת מחיר')}</h1><p class="qt-status" id="qt-status" role="status">הכול נשמר</p></div>
-        <div class="head-actions" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="qt-sw"><input type="checkbox" id="qt-hide" ${Quotes.hideOff ? 'checked' : ''}> להסתיר מה שכבוי</label><button class="btn btn-ghost btn-sm" id="qt-off">כיבוי כל הפרקים</button></div></div>
+        <div class="head-actions" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="qt-sw"><input type="checkbox" id="qt-hide" ${Quotes.hideOff ? 'checked' : ''}> להסתיר מה שכבוי</label><button class="btn btn-ghost btn-sm" id="qt-off">כיבוי כל הפרקים</button><a class="btn btn-accent" href="#/bo-quotes?id=${esc(r.id)}&view=doc">${icon('documents')}המסמך ללקוח</a></div></div>
       <div class="qt-grid"><div>
         <section class="card card-pad qt-meta">
           ${qField('לקוח', 'data-m="client"', r.client)}${qField('כתובת הנכס', 'data-m="address"', r.address)}${qField('תאריך', 'type="date" data-m="date"', d.date)}
@@ -441,5 +468,5 @@ Pages['bo-quotes'] = (q) => {
     };
     return p;
   }
-  return quoteEditPage();
+  return q.view === 'doc' ? quoteDocPage() : quoteEditPage();
 };
