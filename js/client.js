@@ -120,8 +120,10 @@ function openLightbox(items, start = 0) {
   el.setAttribute('aria-modal', 'true');
   const draw = () => {
     const it = items[i];
+    const dl = mediaDownloadUrl(it);
     el.innerHTML = `
       <div class="lb-top"><span class="t">${esc(it.title || '')}</span><span class="n">${i + 1} / ${items.length}</span>
+        ${dl ? `<a class="btn btn-sm btn-accent" href="${esc(dl)}" download>${icon('download')}הורדה</a>` : ''}
         <button class="icon-btn" data-x aria-label="סגירה">${icon('close')}</button></div>
       <div class="lb-stage">
         ${isVideo(it.src) ? `<video src="${esc(media(it.src))}" controls playsinline autoplay></video>` : `<img src="${esc(media(it.src))}" alt="${esc(it.title || '')}">`}

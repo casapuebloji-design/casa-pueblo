@@ -56,6 +56,7 @@ const App = {
     Tip.hide();
     const app = document.getElementById('app');
     if (!Store.session) { document.body.className = 'theme-navy'; app.innerHTML = Store.live ? liveLoginView() : loginView(); (Store.live ? mountLiveLogin : mountLogin)(app); return; }
+    if (Store.live && Store.session.role === 'media') { MediaApp.render(app); return; }
     if (Store.live && !Store.data) { document.body.className = 'theme-navy'; app.innerHTML = noProjectView(); app.querySelector('#np-out').onclick = logout; return; }
     STAFF_NAV.find((n) => n[0] === 'bo-project')[2] = Store.data.project.name || 'הפרויקט';
 
@@ -562,6 +563,13 @@ async function bootLive() {
     // An email link that was already used (or expired) lands here with an error in the URL.
     const err = document.getElementById('lg-err');
     if (Live.linkError && err) err.textContent = 'הקישור מהמייל כבר שומש או שפג תוקפו (כל קישור עובד פעם אחת). אם יש לכם סיסמה, היכנסו איתה. אם לא, שלחו קישור חדש.';
+    return;
+  }
+  if (Live.user.media) {
+    try { await MediaApp.load(); } catch (e) { MediaApp.feed = []; toast('טעינת התמונות נכשלה: ' + e.message); }
+    Store.session = { role: 'media', view: 'media' };
+    App.render();
+    if (Live.cameFromLink && !Live.linkError) passwordModal({ fromLink: true });
     return;
   }
   const staff = Live.user.staff || Live.anyDesigner();

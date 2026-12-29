@@ -1270,6 +1270,20 @@ async function fillStaff(box) {
   }));
 }
 
+// People who may only see the photos and videos (js/media.js).
+async function fillMedia(box) {
+  let list;
+  try { list = await Live.mediaList(); } catch (e) { box.innerHTML = `<p class="small muted">הטעינה נכשלה: ${esc(e.message)}</p>`; return; }
+  box.innerHTML = list.length ? `<ul class="rows">${list.map((m) => `<li class="row">
+    <div class="main-col"><div class="title">${esc(m.name || m.email)}</div><div class="sub" dir="ltr" style="text-align:right">${esc(m.email)}</div></div>
+    <div class="end"><button class="btn btn-sm btn-quiet" data-unmedia="${esc(m.email)}">הסרה</button></div>
+  </li>`).join('')}</ul>` : '<p class="small muted">עוד אין אף אחד ברשימה.</p>';
+  box.querySelectorAll('[data-unmedia]').forEach((b) => (b.onclick = async () => {
+    if (!confirm(`להסיר את הגישה לתמונות של ${b.dataset.unmedia}?`)) return;
+    try { await Live.removeMedia(b.dataset.unmedia); fillMedia(box); } catch (e) { toast('ההסרה נכשלה: ' + e.message); }
+  }));
+}
+
 Pages['bo-perms'] = () => {
   return {
     title: 'הרשאות',
@@ -1283,6 +1297,16 @@ Pages['bo-perms'] = () => {
           <label class="field"><span>שם</span><input class="input" name="name" required></label>
           <label class="field"><span>אימייל</span><input class="input" name="email" type="email" dir="ltr" required></label>
           <div><button class="btn btn-primary" type="submit">${icon('plus')}הוספה לצוות</button></div>
+        </form>
+      </article>
+      <article class="card card-pad" style="margin-bottom:14px">
+        <div class="card-head"><h3>גישה לתמונות ולסרטונים בלבד</h3></div>
+        <p class="small ink-2" style="margin-top:0">מי שברשימה רואה ומוריד תמונות וסרטונים מיומן הפרויקט, בכל הפרויקטים הפעילים. בלי תשלומים, מסמכים או כל דבר אחר.</p>
+        <div id="md-list"><p class="small muted">טוען…</p></div>
+        <form id="md-add" class="form-grid two" style="margin-top:12px;align-items:end">
+          <label class="field"><span>שם</span><input class="input" name="name" required></label>
+          <label class="field"><span>אימייל</span><input class="input" name="email" type="email" dir="ltr" required></label>
+          <div><button class="btn btn-primary" type="submit">${icon('plus')}מתן גישה לתמונות</button></div>
         </form>
       </article>` : ''}
       <div class="legend-status" style="margin-bottom:12px">${Object.values(PERM_LABELS).map(([c, t]) => pill(c, t)).join('')}</div>
@@ -1308,6 +1332,21 @@ Pages['bo-perms'] = () => {
     mount(root) {
       if (!Store.live || !isJorge()) return;
       fillStaff(root.querySelector('#st-list'));
+      fillMedia(root.querySelector('#md-list'));
+      root.querySelector('#md-add').onsubmit = async (e) => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        const email = String(f.get('email')).trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('צריך מייל תקין');
+        try {
+          if ((await Live.staffList()).some((m) => m.email === email)) return toast('המייל הזה כבר בצוות, עם גישה מלאה. כדי להגביל לתמונות, קודם מסירים אותו מהצוות.');
+          await Live.addMedia(email, String(f.get('name')).trim());
+          e.target.reset();
+          fillMedia(root.querySelector('#md-list'));
+          await Live.sendLink(email);
+          toast(`${f.get('name')} קיבל/ה גישה לתמונות וקישור כניסה במייל`);
+        } catch (ex) { toast('לא הושלם: ' + ex.message); }
+      };
       root.querySelector('#st-add').onsubmit = async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);

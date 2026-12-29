@@ -647,3 +647,8 @@ body.theme-light { overflow-x: clip; }
     linear-gradient(0deg, rgba(12, 23, 42, .92) 0%, rgba(12, 23, 42, .7) 22%, rgba(12, 23, 42, .15) 62%, rgba(12, 23, 42, 0) 80%);
 }
 .theme-light .wordmark .logo-img { mix-blend-mode: multiply; }
+
+/* Photos-only gallery (js/media.js) */
+.media-group { margin-top: 34px; }
+.media-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 12px; }
+.media-head h2 { font-family: var(--serif); font-weight: 300; font-size: 22px; margin: 0; }

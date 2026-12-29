@@ -33,6 +33,8 @@ const Live = {
     this.roles = Object.fromEntries((roles || []).map((r) => [r.project_id, r.role]));
     await this.loadRows();
     await this.loadCats();
+    // Photos-only user (public.media_emails): no projects of their own, only the media gallery.
+    if (!this.user.staff && !this.rows.length) { const { data: m } = await this.sb.rpc('is_media'); this.user.media = m === true; }
     return true;
   },
 
@@ -191,6 +193,25 @@ const Live = {
 
   async addStaff(email, name) {
     const { error } = await this.sb.from('staff_emails').insert({ email: email.toLowerCase(), name });
+    if (error) throw error;
+  },
+
+  async mediaFeed() {
+    const { data, error } = await this.sb.rpc('media_feed');
+    if (error) throw error;
+    return data || [];
+  },
+  async mediaList() {
+    const { data, error } = await this.sb.from('media_emails').select('email, name').order('added_at');
+    if (error) throw error;
+    return data || [];
+  },
+  async addMedia(email, name) {
+    const { error } = await this.sb.from('media_emails').insert({ email: email.toLowerCase(), name });
+    if (error) throw error;
+  },
+  async removeMedia(email) {
+    const { error } = await this.sb.from('media_emails').delete().eq('email', email);
     if (error) throw error;
   },
 
