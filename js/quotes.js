@@ -239,7 +239,7 @@ function mountQuoteEditor(root, { cat = false } = {}) {
       supplierToChapter(c, supplierParse(await supplierPages(file)), file.name);
       save();
       if (box.isConnected) redraw(c);
-      toast(`נקראו ${c.sup.count} פתחים. כדאי לעבור על הרשימה.`);
+      toast(`נקראו ${c.sup.count} ${c.sup.kind === 'list' ? 'סעיפים' : 'פתחים'}. כדאי לעבור על הרשימה.`);
     } catch (e) { input.value = ''; alert(e.message); }
   };
   const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
