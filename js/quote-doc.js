@@ -44,7 +44,7 @@ const quoteDocName = (m) => `הצעת מחיר${m.client ? ' - ' + m.client : ''
 function quoteDocHtml(m) {
   const logo = '<img class="qd-logo" src="assets/img/logo-doc.png" alt="CASA PUEBLO, מקבוצת אופטימו ק. בע&quot;מ">';
   const table = (c) => {
-    if (c.cols) return `<table class="open"><thead><tr><th class="i">#</th>${c.cols.map((k) => `<th${k.n ? '' : ` style="width:${Math.round(k.w / 102)}%"`}>${esc(k.h)}</th>`).join('')}</tr></thead><tbody>${c.rows.map((x, i) => `<tr><td class="i">${i + 1}</td>${x.cells.map((t, k) => `<td${c.cols[k].n ? ' class="n"' : ''}><bdi${c.cols[k].ltr ? ' dir="ltr"' : ''}>${esc(t)}</bdi></td>`).join('')}</tr>`).join('')}</tbody></table>
+    if (c.cols) return `<table class="open"><thead><tr><th class="i">#</th>${c.cols.map((k) => `<th${k.n ? '' : ` style="width:${c.cols.filter((x) => !x.n).length === 1 ? 100 : Math.round(k.w / 102)}%"`}>${esc(k.h)}</th>`).join('')}</tr></thead><tbody>${c.rows.map((x, i) => `<tr><td class="i">${i + 1}</td>${x.cells.map((t, k) => `<td${c.cols[k].n ? ' class="n"' : ''}><bdi${c.cols[k].ltr ? ' dir="ltr"' : ''}>${esc(t)}</bdi></td>`).join('')}</tr>`).join('')}</tbody></table>
       <div class="qd-sum"><span>סה"כ ${esc(c.name)}</span><b>${qMoney(c.total)}</b></div>`;
     const items = c.mode === 'items', cols = items ? 5 : c.rows.length ? 2 : 1;
     let g = '';
