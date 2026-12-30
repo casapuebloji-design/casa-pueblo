@@ -18,8 +18,9 @@ function quoteDocModel(r) {
     empty.push(c.name);
     return false;
   }).map((c, i) => ({
-    n: i + 1, name: c.name, desc: (c.desc || '').trim(), extra: (c.extra || '').trim(), mode: c.mode, total: qChSum(c),
-    rows: c.mode === 'supplier' ? (c.spec || '').split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ g: '', t, note: '' }))
+    n: i + 1, name: c.name, desc: (c.desc || '').trim(), extra: [c.mode === 'supplier' && c.sup ? c.sup.note : '', c.extra].map((t) => (t || '').trim()).filter(Boolean).join('\n'), openings: !!(c.mode === 'supplier' && c.sup), mode: c.mode, total: qChSum(c),
+    rows: c.mode === 'supplier' && c.sup ? c.sup.items.filter((i) => i.t.trim()).map((i) => ({ g: '', t: i.t.trim() + (qNum(i.q) > 1 ? ` (${qNum(i.q)} יח')` : ''), note: '', room: i.room, size: supSize(i), series: i.series, glass: i.glass }))
+      : c.mode === 'supplier' ? (c.spec || '').split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ g: '', t, note: '' }))
       : c.items.filter((it) => it.on !== false && it.t.trim() && (c.mode === 'lump' || qNum(it.q)))
         .map((it) => ({ g: it.g || '', t: it.t.trim(), note: (it.note || '').trim(), ...(c.mode === 'items' ? { u: it.u || '', q: qNum(it.q).toLocaleString('en-US'), p: qMoney(qPrice(it)), s: qMoney(qItemSum(it)) } : {}) })),
   }));
@@ -43,6 +44,8 @@ const quoteDocName = (m) => `הצעת מחיר${m.client ? ' - ' + m.client : ''
 function quoteDocHtml(m) {
   const logo = '<img class="qd-logo" src="assets/img/logo-doc.png" alt="CASA PUEBLO, מקבוצת אופטימו ק. בע&quot;מ">';
   const table = (c) => {
+    if (c.openings) return `<table class="open"><thead><tr><th class="i">#</th><th>מיקום</th><th>פריט</th><th>רוחב×גובה, ס"מ</th><th>סדרה / פרופיל</th><th>זכוכית</th></tr></thead><tbody>${c.rows.map((x, i) => `<tr><td class="i">${i + 1}</td><td>${esc(x.room)}</td><td>${esc(x.t)}</td><td class="n"><bdi dir="ltr">${esc(x.size)}</bdi></td><td>${esc(x.series)}</td><td>${esc(x.glass)}</td></tr>`).join('')}</tbody></table>
+      <div class="qd-sum"><span>סה"כ ${esc(c.name)}</span><b>${qMoney(c.total)}</b></div>`;
     const items = c.mode === 'items', cols = items ? 5 : c.rows.length ? 2 : 1;
     let g = '';
     const body = c.rows.map((x, i) => {
@@ -60,7 +63,7 @@ function quoteDocHtml(m) {
     <section class="qd-page">${logo}
       <h1>הצעת מחיר לעבודות שיפוץ</h1>
       <div class="qd-when">${esc([m.client, m.address, m.date].filter(Boolean).join(' · '))}</div>
-      ${m.chapters.map((c) => `<section class="qd-ch"><h2>${c.n}. ${esc(c.name)}</h2>${c.desc ? `<p>${esc(c.desc)}</p>` : ''}${table(c)}${c.extra ? `<p class="x">${esc(c.extra)}</p>` : ''}</section>`).join('')}
+      ${m.chapters.map((c) => `<section class="qd-ch"><h2>${c.n}. ${esc(c.name)}</h2>${c.desc ? `<p>${esc(c.desc)}</p>` : ''}${table(c)}${c.extra.split('\n').filter(Boolean).map((t) => `<p class="x">${esc(t)}</p>`).join('')}</section>`).join('')}
       <section class="qd-total"><h2>סיכום ההצעה</h2><table><tbody>${m.chapters.map((c) => `<tr><td>${c.n}. ${esc(c.name)}</td><td class="n">${qMoney(c.total)}</td></tr>`).join('')}
         <tr class="t"><td>סה"כ לפני מע"מ</td><td class="n">${qMoney(m.net)}</td></tr><tr><td>מע"מ ${m.rate}%</td><td class="n">${qMoney(m.vat)}</td></tr>
         <tr class="t big"><td>סה"כ כולל מע"מ</td><td class="n">${qMoney(m.gross)}</td></tr></tbody></table></section>
@@ -137,9 +140,17 @@ async function quoteDocWord(m) {
   const h2 = (t) => para(t, { heading: D.HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 360, after: 80 }, r: { size: 28, color: BLUE } });
   const mark = () => new D.Paragraph({ bidirectional: true, children: [new D.ImageRun({ type: 'png', data: logo, transformation: { width: 210, height: LOGO_H } })], spacing: { after: 200 } });
 
+  const extra = (c) => c.extra.split('\n').filter(Boolean).map((t) => para(t, { spacing: { before: 100 }, r: { size: 19, color: BLUE } }));
   const chapter = (c) => {
     const out = [h2(`${c.n}. ${c.name}`)];
     if (c.desc) out.push(para(c.desc, { keepNext: true, spacing: { after: 120 }, r: { size: 20, color: BLUE } }));
+    if (c.openings) {
+      const w = [500, 1350, 3550, 1300, 1400, 2100], r = { size: 19 };
+      out.push(table(w, [head(w, ['#', 'מיקום', 'פריט', 'רוחב×גובה, ס"מ', 'סדרה / פרופיל', 'זכוכית']),
+        ...c.rows.map((x, i) => row([String(i + 1), x.room, x.t, x.size, x.series, x.glass].map((t, k) => cell(t, w[k], { r: k === 3 ? { ...r, rightToLeft: false } : r, keep: i === c.rows.length - 1 })))),
+        sum(w, `סה"כ ${c.name}`, qMoney(c.total))]));
+      return [...out, ...extra(c)];
+    }
     const items = c.mode === 'items', cols = items ? [4700, 1600, 1000, 1400, 1500] : [600, 7900, 1700];
     const rows = [];
     if (c.rows.length) rows.push(items ? head(cols, ['תיאור העבודה', 'יחידה', 'כמות', 'מחיר יחידה', 'סה"כ']) : row([cell('#', cols[0], { fill: NAVY, r: { bold: true, color: 'FFFFFF', size: 19 } }), cell('תיאור', cols[1] + cols[2], { span: 2, fill: NAVY, r: { bold: true, color: 'FFFFFF', size: 19 } })], { tableHeader: true }));
@@ -153,8 +164,7 @@ async function quoteDocWord(m) {
     });
     rows.push(sum(cols, `סה"כ ${c.name}`, qMoney(c.total)));
     out.push(table(cols, rows));
-    if (c.extra) out.push(para(c.extra, { spacing: { before: 100 }, r: { size: 19, color: BLUE } }));
-    return out;
+    return [...out, ...extra(c)];
   };
   const tc = [7800, 2400];
   const total = table(tc, [...m.chapters.map((c) => row([cell(`${c.n}. ${c.name}`, tc[0]), cell(qMoney(c.total), tc[1])])),

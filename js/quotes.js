@@ -200,7 +200,7 @@ function quoteChapterHtml(c, cat) {
         <div class="qt-box"><p class="small muted">${icon('shield', 'xs')} פנימי: הלקוח רואה רק את הסכום הסופי</p><div class="qt-nums">
           ${qField('מחיר הספק, לפני מע"מ', 'inputmode="decimal" data-ch="cost"', c.cost, 'w')}${qField('רווח %', 'inputmode="decimal" data-ch="pct"', c.pct, 'n')}
           <span class="qt-calc-sum" data-sup>${quoteSupplierSum(c)}</span></div></div>
-        <label class="field"><span>רשימת הפריטים, בלי מחירים (מופיע ללקוח)</span><textarea class="input" rows="4" data-ch="spec" placeholder="שורה לכל פריט. בשלב הבא הרשימה תיבנה לבד מקובץ הספק.">${esc(c.spec || '')}</textarea></label>`)
+        ${supplierHtml(c)}${c.sup ? '' : `<label class="field"><span>רשימת הפריטים, בלי מחירים (מופיע ללקוח)</span><textarea class="input" rows="4" data-ch="spec" placeholder="שורה לכל פריט">${esc(c.spec || '')}</textarea></label>`}`)
         : `${shown.map((it) => { const h = (it.g || '') !== g && (it.g || g) ? `<h4 class="qt-g">${esc(it.g || '')}</h4>` : ''; g = it.g || ''; return h + quoteItemRow(it, c.mode, cat); }).join('')}
         ${c.mode === 'items' && !cat ? '<p class="small muted">סעיף בלי כמות לא יופיע במסמך ללקוח.</p>' : ''}
         <div class="qt-addch" style="margin:0"><button class="btn btn-sm btn-ghost" data-act="add">${icon('plus')}סעיף חדש</button>${!cat && qLeft(c).length ? `<button class="btn btn-sm btn-ghost" data-act="pick">${icon('list')}הוספת סעיף מהמחירון (${qLeft(c).length})</button>` : ''}</div>`}
@@ -229,8 +229,21 @@ function mountQuoteEditor(root, { cat = false } = {}) {
   const save = () => Quotes.mark(cat ? 'cat' : 'quote');
   const chOf = (el) => { const s = el.closest('[data-chid]'); return s ? list().find((c) => c.id === s.dataset.chid) : null; };
   const itOf = (el, c) => { const r = el.closest('[data-it]'); return r ? c.items.find((x) => x.id === r.dataset.it) : null; };
+  const supOf = (el, c) => c.sup.items.find((x) => x.id === el.closest('[data-si]').dataset.si);
+  const readFile = async (input, c) => {
+    const file = input.files[0];
+    if (!file) return;
+    if (c.sup && !confirm('להחליף את הרשימה ואת מחיר הספק במה שבקובץ החדש? תיקונים ידניים ברשימה יימחקו.')) { input.value = ''; return; }
+    toast('קורא את הקובץ…');
+    try {
+      supplierToChapter(c, supplierParse(await supplierPages(file)), file.name);
+      save();
+      if (box.isConnected) redraw(c);
+      toast(`נקראו ${c.sup.count} פתחים. כדאי לעבור על הרשימה.`);
+    } catch (e) { input.value = ''; alert(e.message); }
+  };
   const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
-  const growAll = (el) => el.querySelectorAll('.qt-txt textarea').forEach(grow);
+  const growAll = (el) => el.querySelectorAll('.qt-txt textarea, .qt-sup textarea').forEach(grow);
   const draw = () => { box.innerHTML = list().map((c) => quoteChapterHtml(c, cat)).join(''); growAll(box); sums(); };
   const redraw = (c) => {
     const el = box.querySelector(`[data-chid="${c.id}"]`);
@@ -255,16 +268,19 @@ function mountQuoteEditor(root, { cat = false } = {}) {
   };
   box.addEventListener('input', (e) => {
     const t = e.target, c = chOf(t);
-    if (!c || t.type === 'checkbox' || t.tagName === 'SELECT') return;
+    if (!c || t.type === 'checkbox' || t.type === 'file' || t.tagName === 'SELECT') return;
     if (t.dataset.k) { const it = itOf(t, c); it[t.dataset.k] = t.value; if (t.tagName === 'TEXTAREA') grow(t); upd(t, c, it); }
     else if (t.dataset.ck) { c.calc[+t.closest('[data-cl]').dataset.cl][t.dataset.ck] = t.value; upd(t, c); }
+    else if (t.dataset.sk) { supOf(t, c)[t.dataset.sk] = t.value; if (t.tagName === 'TEXTAREA') grow(t); }
+    else if ('snote' in t.dataset) c.sup.note = t.value;
     else if (t.dataset.ch) { c[t.dataset.ch] = t.value; if (t.dataset.ch === 'name') t.closest('[data-chid]').querySelector('.qt-name span').textContent = t.value; upd(t, c); }
     save();
   });
   box.addEventListener('change', (e) => {
     const t = e.target, c = chOf(t);
     if (!c) return;
-    if ('chon' in t.dataset) { c.on = t.checked; if (!c.on) Quotes.open.delete(c.id); redraw(c); save(); }
+    if ('supfile' in t.dataset) readFile(t, c);
+    else if ('chon' in t.dataset) { c.on = t.checked; if (!c.on) Quotes.open.delete(c.id); redraw(c); save(); }
     else if ('ion' in t.dataset) { const it = itOf(t, c); it.on = t.checked; t.closest('[data-it]').classList.toggle('off', !t.checked); upd(t, c, it); save(); }
     else if (t.dataset.ch === 'mode') { c.mode = t.value; if (c.mode === 'lump' && !c.calc) c.calc = []; if (c.mode !== 'items' && !qHas(c.pct)) c.pct = 30; redraw(c); save(); }
     else if (!cat && t.dataset.k) { const it = itOf(t, c); if (it.nw) Quotes.keepInCatalog(c, it); }
@@ -291,6 +307,14 @@ function mountQuoteEditor(root, { cat = false } = {}) {
     } else if (a === 'cladd') { (c.calc = c.calc || []).push({ t: '', c: '', q: '' }); redraw(c); box.querySelector(`[data-chid="${c.id}"] .qt-calc`).open = true; }
     else if (a === 'cldel') { c.calc.splice(+b.closest('[data-cl]').dataset.cl, 1); redraw(c); box.querySelector(`[data-chid="${c.id}"] .qt-calc`).open = true; }
     else if (a === 'use') { c.lump = String(Math.round(qCalc(c).price)); redraw(c); }
+    else if (a === 'supdel') {
+      const i = supOf(b, c), off = Math.min(qNum(i.sp), qNum(c.cost));
+      if ((i.t.trim() || off) && !confirm(`למחוק את "${[i.room, i.t].filter(Boolean).join(': ')}"?${off ? ` מחיר הספק יירד ב־${ils(off)}.` : ''}`)) return;
+      c.sup.items.splice(c.sup.items.indexOf(i), 1);
+      if (off) c.cost = String(qNum(c.cost) - off);
+      redraw(c);
+    } else if (a === 'supadd') { const n = { id: quoteId(), room: '', t: '', w: '', h: '', series: '', glass: '', q: '1', sp: 0 }; c.sup.items.push(n); redraw(c); box.querySelector(`[data-si="${n.id}"] input`).focus(); }
+    else if (a === 'supclear') { if (!confirm('להסיר את הרשימה שנקראה מהקובץ? מחיר הספק יישאר.')) return; delete c.sup; redraw(c); }
     else if (a === 'chdel') { if (!confirm(`למחוק את הפרק "${c.name}"?`)) return; list().splice(list().indexOf(c), 1); draw(); }
     save();
   });
