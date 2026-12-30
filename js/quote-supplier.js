@@ -69,9 +69,13 @@ function supplierTable(pages) {
   if (foot.gross !== undefined && !near(net * (1 + (foot.vat ?? 0) / 100), foot.gross)) warn.push(`הסכום לתשלום בקובץ (${f(foot.gross)}) לא תואם למחיר שנקרא. צריך לבדוק.`);
   // The models alone say nothing to the client; the document's title does.
   const wall = pages.some((p) => supLines(p).some((l) => /^מזגנים עיליים/.test(l.s)));
-  const days = (pages.map((p) => supLines(p).map((l) => l.s).join(' ')).join(' ').match(/בתוקף ל[^\d]{0,6}(\d+) י(?:ום|מים)/) || [])[1];
+  const text = pages.map((p) => supLines(p).map((l) => l.s).join(' ')).join(' ');
+  // Warranty is told to the client only when this supplier's own document states it.
+  const inst = (text.match(/(\d+) שנות אחריות על עבודות ההתקנה/) || [])[1], maker = (text.match(/האחריות על המזגן[^.\d]{0,30}(\d+) שנים[^.]{0,30}היצרן/) || [])[1];
+  const note = [inst && `${inst} שנות אחריות על ההתקנה`, maker && `${maker} שנות אחריות על המזגנים מטעם היצרן`].filter(Boolean).join(', ');
+  const days = (text.match(/בתוקף ל[^\d]{0,6}(\d+) י(?:ום|מים)/) || [])[1];
   if (days) warn.push(`הצעת הספק בתוקף ל־${days} יום.`);
-  return { kind: 'list', extras: [], sum, off: foot.off || 0, pct: 0, net, warn,
+  return { kind: 'list', note: note && note + '.', extras: [], sum, off: foot.off || 0, pct: 0, net, warn,
     items: items.map((i) => {
       // "MODEL - room": the room goes to its own column
       const m = i.t.match(/^([A-Z][A-Z\d .\/-]*?)\s*-\s+([\p{Script=Hebrew}][\p{L}\d '"-]*)$/u);
@@ -149,7 +153,7 @@ function supplierToChapter(c, r, file) {
   const free = r.extras.filter((e) => e.t && !e.price).map((e) => e.t), paid = r.extras.filter((e) => e.t && e.price);
   c.cost = String(r.net);
   if (r.kind === 'list') {
-    c.sup = { kind: 'list', file, count: r.items.length, sum: r.sum, off: r.off, pct: 0, net: r.net, warn: r.warn, note: '',
+    c.sup = { kind: 'list', file, count: r.items.length, sum: r.sum, off: r.off, pct: 0, net: r.net, warn: r.warn, note: r.note || '',
       items: r.items.map((i) => ({ id: quoteId(), room: i.room, t: i.t, q: i.q, sp: Math.round(i.sum * rate) || 0 })) };
     return;
   }
