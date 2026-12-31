@@ -1199,6 +1199,11 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
   .qd-intro { height: 255mm; min-height: 0; break-after: page; }
   .qd h2, .qd-ch > p:not(.x), .qd tr.g { break-after: avoid; } .qd tr, .qd-sum, .qd-total, .qd-notes li { break-inside: avoid; } .qd-sum, .qd p.x { break-before: avoid; }
 }
+/* loading the Excel into a quote (js/quote-excel.js) */
+.qx-sum { display: flex; flex-wrap: wrap; gap: 6px 24px; background: var(--sand); border-radius: 12px; padding: 12px 14px; } .qx-sum.bad { background: var(--st-yellow-bg); }
+.qx-t { width: 100%; border-collapse: collapse; font-size: 14px; } .qx-t th { text-align: start; font-size: 12px; color: var(--ink-2); padding: 6px 8px; border-bottom: 1px solid var(--line-2); }
+.qx-t td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; } .qx-t td:not(:first-child) { white-space: nowrap; } .qx-t small, .qx-bare { display: block; font-size: 12px; color: var(--ink-2); } .qx-t tr.bad td:last-child { font-weight: 700; color: var(--st-red); }
+.qx-h { margin: 18px 0 4px; font-size: 16px; } .qx-info { margin: -2px 0 12px; }
 /* supplier list read from a PDF */
 .qt-file { position: relative; cursor: pointer; } .qt-file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; } .qt-file:focus-within { outline: 2px solid var(--terra); outline-offset: 2px; }
 .qt-sup { display: grid; grid-template-columns: 22px 130px minmax(0, 1fr) 72px 72px 60px; gap: 8px; align-items: end; padding-bottom: 12px; border-bottom: 1px solid var(--line); }

@@ -79,14 +79,17 @@ const Quotes = {
         items: c.items.map((it) => ({ ...it, on: true, q: '' })), calc: (c.calc || []).map((l) => ({ ...l, q: '' })) })),
     };
     d.date = todayIso();
+    if (d.xl) d.xl.path = ''; // the Excel copy belongs to the original quote
     const { data, error } = await Live.sb.from('quotes').insert({ client, address, project_id: project_id || null, data: d, total: qNet(d) }).select('id').single();
     if (error) throw error;
     this.rows = null;
     return data.id;
   },
   async remove(id) {
+    const { data: old } = await Live.sb.from('quotes').select('path:data->xl->>path').eq('id', id).maybeSingle();
     const { error } = await Live.sb.from('quotes').delete().eq('id', id);
     if (error) throw error;
+    if (old && old.path) Live.sb.storage.from('files').remove([old.path]);
     this.rows = null;
   },
 
@@ -401,13 +404,13 @@ function quoteEditPage() {
   return {
     title: 'הצעת מחיר',
     html: `<div class="page-head"><div><a class="link-btn small" href="#/bo-quotes">כל ההצעות</a><h1 id="qt-title">${esc(r.client || 'הצעת מחיר')}</h1><p class="qt-status" id="qt-status" role="status">הכול נשמר</p></div>
-        <div class="head-actions" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="qt-sw"><input type="checkbox" id="qt-hide" ${Quotes.hideOff ? 'checked' : ''}> להסתיר מה שכבוי</label><button class="btn btn-ghost btn-sm" id="qt-off">כיבוי כל הפרקים</button><a class="btn btn-accent" href="#/bo-quotes?id=${esc(r.id)}&view=doc">${icon('documents')}המסמך ללקוח</a></div></div>
+        <div class="head-actions" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="qt-sw"><input type="checkbox" id="qt-hide" ${Quotes.hideOff ? 'checked' : ''}> להסתיר מה שכבוי</label>${xlPick()}<button class="btn btn-ghost btn-sm" id="qt-off">כיבוי כל הפרקים</button><a class="btn btn-accent" href="#/bo-quotes?id=${esc(r.id)}&view=doc">${icon('documents')}המסמך ללקוח</a></div></div>
       <div class="qt-grid"><div>
         <section class="card card-pad qt-meta">
           ${qField('לקוח', 'data-m="client"', r.client)}${qField('כתובת הנכס', 'data-m="address"', r.address)}${qField('תאריך', 'type="date" data-m="date"', d.date)}
           <label class="qt-f"><span>מצב</span><select class="input" data-m="status">${Object.entries(QUOTE_STATUS).map(([k, t]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="qt-f"><span>פרויקט</span><select class="input" data-m="project_id"><option value="">לא משויך</option>${Live.rows.map((p) => `<option value="${esc(p.id)}" ${p.id === r.project_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-        </section>
+        </section>${xlInfo(d)}
         <details class="card card-pad qt-intro"><summary>הקדמה ללקוח (עמוד ראשון)</summary><p class="small muted">[שם] ו־[כתובת] יתמלאו לבד במסמך.</p><textarea class="input" rows="12" id="qt-intro">${esc(d.intro)}</textarea></details>
         <div id="qt-chs"></div>
         <div class="qt-addch">${left.length ? `<select class="input" id="qt-left" aria-label="פרק מהמחירון">${left.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn btn-ghost" id="qt-leftadd">${icon('plus')}הוספת פרק מהמחירון</button>` : ''}<button class="btn btn-ghost" id="qt-free">${icon('plus')}פרק חדש</button></div>
@@ -416,6 +419,7 @@ function quoteEditPage() {
       <datalist id="qt-units">${QUOTE_UNITS.map((u) => `<option value="${esc(u)}">`).join('')}</datalist>`,
     mount(root) {
       const ed = mountQuoteEditor(root);
+      xlMount(root);
       const nbox = root.querySelector('#qt-notes');
       const drawNotes = () => {
         nbox.innerHTML = d.notes.map((n, i) => `<div class="qt-note"><input type="checkbox" data-non="${i}" ${n.on ? 'checked' : ''} aria-label="ההערה בהצעה">
