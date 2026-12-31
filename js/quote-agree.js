@@ -24,11 +24,12 @@ function agreeCheck(r) {
   const sum = live.reduce((n, m) => n + Math.round(qNum(m.a)), 0) + Math.round(qNum(a.last)), bad = [];
   live.forEach((m, i) => {
     if (!m.t.trim()) bad.push(`תשלום ${i + 1}: חסר תיאור`);
-    if (!(qNum(m.a) > 0)) bad.push(`תשלום ${i + 1}: חסר סכום`);
   });
+  const empty = live.filter((m) => !(qNum(m.a) > 0)).length;
+  if (empty) bad.unshift(empty === 1 ? 'אבן דרך אחת מסומנת בלי סכום' : `${empty} אבני דרך מסומנות בלי סכום`);
   if (qNum(a.last) <= AGREE_KEEP) bad.push(`מסירה: הסכום צריך להיות יותר מ־${ils(AGREE_KEEP)}, כי הסכום הזה נשאר אצל הלקוח עד תיקון הליקויים`);
   const holes = [['client', 'שם הלקוח'], ['tz', 'תעודת זהות'], ['address', 'כתובת'], ['date', 'תאריך ההסכם'], ['start', 'תאריך התחלה'], ['weeks', 'מספר שבועות']].filter(([k]) => !String(a[k] || '').trim()).map(([, t]) => t);
-  return { gross, sum, left: gross - sum, bad, holes, live };
+  return { gross, sum, left: gross - sum, bad, empty, holes, live };
 }
 
 function agreeValues(r) {
@@ -97,10 +98,10 @@ async function agreeMove(r) {
 }
 
 function agreeSumHtml(r) {
-  const c = agreeCheck(r), ok = !c.left;
+  const c = agreeCheck(r), ok = !c.left && !c.bad.length;
   return `<div class="qt-line t"><span>מחיר מוסכם, כולל מע"מ</span><span>${ils(c.gross)}</span></div><div class="qt-line"><span>${c.live.length + 1} תשלומים</span><span>${ils(c.sum)}</span></div>
-    <div class="qa-left ${ok ? 'ok' : 'bad'}">${ok ? `${icon('check', 'xs')} התשלומים מסתכמים למחיר המוסכם` : c.left > 0 ? `חסרים ${ils(c.left)}` : `עודף של ${ils(-c.left)}`}</div>
-    ${c.bad.length ? `<div class="qt-warn">${c.bad.slice(0, 6).map((t) => `<div>${esc(t)}</div>`).join('')}${c.bad.length > 6 ? `<div>ועוד ${c.bad.length - 6}</div>` : ''}</div>` : ''}
+    <div class="qa-left ${ok ? 'ok' : 'bad'}">${ok ? `${icon('check', 'xs')} התשלומים מסתכמים למחיר המוסכם. אפשר להוריד את ההסכם.` : !c.left ? 'הסכום הכולל נכון, אבל ההסכם עוד לא מוכן:' : c.left > 0 ? `חסרים ${ils(c.left)}` : `עודף של ${ils(-c.left)}`}</div>
+    ${c.bad.length ? `<div class="qt-warn">${c.bad.slice(0, 6).map((t) => `<div>${esc(t)}</div>`).join('')}${c.bad.length > 6 ? `<div>ועוד ${c.bad.length - 6}</div>` : ''}${c.empty && c.empty < c.live.length ? '<p class="small">רושמים להן סכום, או מורידים אותן מההסכם:</p><button class="btn btn-sm btn-primary" id="qa-clear">הורדת כל מה שבלי סכום</button>' : ''}</div>` : ''}
     ${c.holes.length ? `<p class="small muted">יישארו כקו להשלמה ביד: ${esc(c.holes.join(', '))}.</p>` : ''}`;
 }
 
@@ -159,6 +160,7 @@ function quoteAgreePage() {
         if (x.del !== undefined && (!a.ms[x.del].t.trim() || confirm('למחוק את אבן הדרך מההסכם הזה?'))) { a.ms.splice(+x.del, 1); save(); draw(); }
       });
       root.querySelector('#qa-add').onclick = () => { a.ms.push({ t: '', a: '', on: true }); save(); draw(); box.querySelector('.qa-row:last-child textarea').focus(); };
+      root.querySelector('#qa-sum').onclick = (e) => { if (e.target.id !== 'qa-clear') return; a.ms.forEach((m) => { if (!(qNum(m.a) > 0)) m.on = false; }); save(); draw(); };
       root.querySelector('#qa-rest').onclick = () => {
         const rest = agreeCheck(r).left + Math.round(qNum(a.last));
         if (rest <= 0) return toast('לא נשארה יתרה. התשלומים האחרים כבר מגיעים למחיר המוסכם.');
