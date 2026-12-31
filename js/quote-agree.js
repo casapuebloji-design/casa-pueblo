@@ -141,9 +141,10 @@ function agreeWaves(zip) {
   const PAGE = 645; // points for text on a page, with about two lines to spare
   put(ps[second]);
   start(ps[flow]);
+  const end = ps.findLastIndex((p) => p.getElementsByTagName('w:numPr').length && text(p).trim()); // the last clause stays with the signatures
   let used = 0;
   for (let i = flow; i < ps.length;) {
-    let j = i; // paragraphs that Word keeps together
+    let j = i === end ? ps.length - 1 : i; // paragraphs that Word keeps together
     while (j < ps.length - 1 && kid(ps[j], 'w:pPr') && kid(kid(ps[j], 'w:pPr'), 'w:keepNext')) j++;
     const h = ps.slice(i, j + 1).reduce((n, p) => n + height(p), 0);
     if (used && used + h > PAGE) { start(ps[i]); used = 0; }
