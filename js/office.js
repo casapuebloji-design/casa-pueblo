@@ -344,6 +344,7 @@ function officeSources() {
 function officePrefill(tag, s) {
   const t = tag.replace(/\s+/g, ' ');
   if (/^תאריך( החתימה| המכתב)?$/.test(t)) return fmtDate(TODAY);
+  if (t === 'סוג השירות') return AGREE_SERVICE.home;
   if (!s) return '';
   const days = s.start && s.end ? daysBetween(s.start, s.end) : 0;
   const months = s.months || (days > 0 ? Math.max(1, Math.round(days / 30.4)) : '');

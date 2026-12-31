@@ -1208,6 +1208,7 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
 .qe { border-top: 1px solid var(--line-2); margin-top: 16px; padding-top: 14px; display: grid; gap: 12px; } .qe h3 { margin: 0; font-size: 18px; } .qe-k { flex: 1 1 100%; } .qe #qe-v { min-width: 0; } .qe #qe-vb { width: 130px; } .qe [hidden] { display: none; } .qe .qt-line.bad { color: var(--st-red); }
 .qe-ban { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; background: var(--st-green-bg, #e8f3ec); } .qe-ban b { font-size: 18px; }
 /* the agreement (js/quote-agree.js) */
+.qa-des { grid-column: 1 / -1; flex-wrap: wrap; }
 .qa-h { margin: 0; font-size: 18px; } .qa-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--line); } .qa-row.off { opacity: .55; }
 .qa-row textarea { width: 100%; min-height: 40px; resize: none; overflow: hidden; line-height: 1.45; margin-top: 4px; } .qa-row .qt-chk { margin-top: 26px; } .qa-tools { grid-column: 2 / -1; display: flex; gap: 14px; } .qa-tools button:disabled { opacity: .35; } .qt-f.qa-amt { width: 110px; }
 .qa-row.last { grid-template-columns: minmax(0, 1fr) auto; } .qa-row.last .qa-tools { grid-column: 1 / -1; } .qa-row p { margin: 2px 0 0; } #qa-add { margin: 12px 0; } #qa-keep { margin-top: 14px; } .qa-left { margin-top: 10px; font-weight: 700; } .qa-left.ok { color: var(--st-green); } .qa-left.bad { color: var(--st-red); }
