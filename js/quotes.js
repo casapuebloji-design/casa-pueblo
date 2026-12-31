@@ -80,7 +80,7 @@ const Quotes = {
     };
     d.date = todayIso();
     if (d.xl) d.xl.path = ''; // the Excel copy belongs to the original quote
-    delete d.lock; delete d.disc; // so do the discount and the agreed price
+    delete d.lock; delete d.disc; delete d.agr; // so do the discount, the agreed price and the agreement
     const { data, error } = await Live.sb.from('quotes').insert({ client, address, project_id: project_id || null, data: d, total: qTotals(d).net }).select('id').single();
     if (error) throw error;
     this.rows = null;
@@ -506,5 +506,5 @@ Pages['bo-quotes'] = (q) => {
     };
     return p;
   }
-  return q.view === 'doc' ? quoteDocPage() : quoteEditPage();
+  return q.view === 'doc' ? quoteDocPage() : q.view === 'agree' ? quoteAgreePage() : quoteEditPage();
 };

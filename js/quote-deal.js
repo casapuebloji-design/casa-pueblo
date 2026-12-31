@@ -69,7 +69,7 @@ function dealHtml(d) {
     <div id="qe-p">${dealProfitHtml(d)}</div>
     ${d.lock ? '' : `<button class="btn btn-accent" id="qe-lock">${icon('check')}סגירה במחיר מוסכם</button>`}</div>`;
 }
-const dealBanner = (d) => (d.lock ? `<div class="card card-pad qe-ban"><div><b>מחיר מוסכם: ${ils(d.lock.gross)} כולל מע"מ</b><div class="small">${ils(d.lock.net)} לפני מע"מ · נסגר ב־${fmtDate(d.lock.at.slice(0, 10))}. ההצעה נעולה לשינויים.</div></div><button class="btn btn-ghost btn-sm" id="qe-open">פתיחה לעריכה</button></div>` : '');
+const dealBanner = (d) => (d.lock ? `<div class="card card-pad qe-ban"><div><b>מחיר מוסכם: ${ils(d.lock.gross)} כולל מע"מ</b><div class="small">${ils(d.lock.net)} לפני מע"מ · נסגר ב־${fmtDate(d.lock.at.slice(0, 10))}. ההצעה נעולה לשינויים.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-primary btn-sm" href="#/bo-quotes?id=${esc(Quotes.cur.id)}&view=agree">${icon('documents')}הסכם התקשרות</a><button class="btn btn-ghost btn-sm" id="qe-open">פתיחה לעריכה</button></div></div>` : '');
 
 function dealMount(root, refresh) {
   const r = Quotes.cur, d = r.data, box = root.querySelector('#qt-deal'), kind = root.querySelector('#qe-k'), val = root.querySelector('#qe-v'), vb = root.querySelector('#qe-vb');

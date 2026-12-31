@@ -320,12 +320,13 @@ function officeLibs() {
 }
 
 // The {fields} of a .docx, in the order they appear (body, headers and footers).
+// {#list}…{/list} is a repeating part, filled by the screen that owns it, so neither it nor what is inside it is a field.
 async function officeFields(buf) {
   await officeLibs();
   const zip = new PizZip(buf);
   const parts = Object.keys(zip.files).filter((n) => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n));
   const text = parts.map((n) => zip.file(n).asText().replace(/<[^>]+>/g, '')).join(' ');
-  return [...new Set([...text.matchAll(/\{([^{}]{1,40})\}/g)].map((m) => m[1].trim()).filter(Boolean))];
+  return [...new Set([...text.replace(/\{#([^{}]+)\}[\s\S]*?\{\/\1\}/g, ' ').matchAll(/\{([^{}#/^]{1,40})\}/g)].map((m) => m[1].trim()).filter(Boolean))];
 }
 
 // Whom to fill for: the projects in the portal and the open items in "על הפרק".
@@ -363,9 +364,18 @@ Office.templateBytes = async function (doc) {
   return data.arrayBuffer();
 };
 
-async function officeGenerate(doc, values) {
+// need: a tag the template must have, or it is an older version of it.
+async function officeGenerate(doc, values, { need } = {}) {
   await officeLibs();
-  const tpl = new window.docxtemplater(new PizZip(await Office.templateBytes(doc)), { paragraphLoop: true, linebreaks: true, nullGetter: () => '_____' });
+  const zip = new PizZip(await Office.templateBytes(doc));
+  const has = (tag) => zip.file('word/document.xml').asText().replace(/<[^>]+>/g, '').includes(`{${tag}}`);
+  if (need && !has(need)) throw new Error(`ב"מסמכי המשרד" נמצאת גרסה ישנה של "${doc.title}". מעלים שם את התבנית החדשה בכפתור "גרסה חדשה", ומנסים שוב.`);
+  // The agreement filled by hand, not from a quote: the fixed milestones, with lines for the amounts.
+  if (has('#אבני דרך') && !values['אבני דרך']) {
+    if (!Quotes.cat) await Quotes.load();
+    values['אבני דרך'] = ((Quotes.cat && Quotes.cat.data.ms) || []).map((t) => agreeRow(t, '_____'));
+  }
+  const tpl = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => '_____' });
   tpl.render(values);
   const blob = tpl.getZip().generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   const who = values['שם הלקוח'] || '';
