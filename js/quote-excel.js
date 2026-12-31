@@ -71,7 +71,7 @@ function xlParse(sheets) {
       if (c.G === undefined && c.E === undefined) continue; // a cost-only row (materials)
       const q = xlN(c.E) || (c.E === undefined ? xlN(c.B) : 0);
       if (!q) continue;
-      ch.rows.push({ r, sec, a, q: Math.round(q * 1000) / 1000, c: xlN(c.C), p: xlN(c.F), sum: xlN(c.G) });
+      ch.rows.push({ r, sec, a, q: Math.round(q * 1000) / 1000, c: xlN(c.C), nc: c.C === undefined, p: xlN(c.F), sum: xlN(c.G) });
     }
   });
   return out;
@@ -114,8 +114,8 @@ function xlApply(d, x, cat, skip = new Set()) {
         // Rows of the same portal item and the same price are one line for the client.
         const key = base ? `${id}|${p}` : `${e.no}|${w.sec}|${k || 'row' + w.r}`;
         const o = groups.get(key);
-        if (o) { o.cost += w.q * w.c; o.q += w.q; o.p = p; return; }
-        groups.set(key, { key, base, g, p, q: w.q, cost: w.q * w.c, a: w.a, r: w.r });
+        if (o) { o.cost += w.q * w.c; o.nc = o.nc || w.nc; o.q += w.q; o.p = p; return; }
+        groups.set(key, { key, base, g, p, q: w.q, cost: w.q * w.c, nc: w.nc, a: w.a, r: w.r });
       });
       groups.forEach((o) => {
         const name = xlBase(o.a), first = o.base && !used.has(o.base.id);
@@ -135,7 +135,7 @@ function xlApply(d, x, cat, skip = new Set()) {
         live.add(it);
         const cost = o.q ? Math.round((o.cost / o.q) * 100) / 100 : 0;
         delete it.pct;
-        Object.assign(it, { on: true, q: String(Math.round(o.q * 1000) / 1000), p: o.p ? String(o.p) : '', c: cost ? String(cost) : '', xk: o.key });
+        Object.assign(it, { on: true, q: String(Math.round(o.q * 1000) / 1000), p: o.p ? String(o.p) : '', c: o.nc ? '' : String(cost), xk: o.key });
       });
       before.filter((it) => !live.has(it)).forEach((it) => { if (qNum(it.q)) rep.cleared.push(`${c.name}: ${it.t}`); it.q = ''; delete it.xk; });
       const mine = c.items.filter((it) => !it.xk && qItemSum(it));
@@ -148,7 +148,7 @@ function xlApply(d, x, cat, skip = new Set()) {
     }
     const now = qChSum(c), diff = Math.round(now - e.final);
     if (has || now) rep.chs.push({ name: c.name, xl: e.final, now, diff, round: !!diff && Math.abs(now - e.final - round) < 1, notes });
-    if (has) seen[cid] = { cost: Math.round(e.cost), price: Math.round(e.price), final: Math.round(e.final) };
+    if (has || e.cost > 0.5) seen[cid] = { cost: Math.round(e.cost), price: Math.round(e.price), final: Math.round(e.final), pick: e.pick || 0, unit: Math.round(c.items.filter((it) => it.xk).reduce((a, it) => a + qNum(it.q) * qNum(it.c), 0)) };
   });
   d.chs.filter((c) => !Object.values(map.ch).includes(c.cid) && qChSum(c)).forEach((c) => rep.chs.push({ name: c.name, xl: 0, now: qChSum(c), diff: qChSum(c), notes: ['פרק שקיים רק בהצעה'] }));
   if (x.left > 0.5) rep.warn.push(`${ils(x.left)} מהעמלה והאחריות לא חולקו באקסל, וירדו מהרווח`);

@@ -24,9 +24,9 @@ function quoteDocModel(r) {
       : c.items.filter((it) => it.on !== false && it.t.trim() && (c.mode === 'lump' || qNum(it.q)))
         .map((it) => ({ g: it.g || '', t: it.t.trim(), note: (it.note || '').trim(), ...(c.mode === 'items' ? { u: it.u || '', q: qNum(it.q).toLocaleString('en-US'), p: qMoney(qPrice(it)), s: qMoney(qItemSum(it)) } : {}) })),
   }));
-  const net = qNet(d), rate = d.vat ?? QUOTE_VAT, vat = Math.round(net * rate);
+  const t = qTotals(d);
   const m = {
-    client: r.client || '', address: r.address || '', date: fmtDate(d.date), intro: intro.trim(), chapters, net, vat, gross: net + vat, rate: Math.round(rate * 100),
+    client: r.client || '', address: r.address || '', date: fmtDate(d.date), intro: intro.trim(), chapters, sum: t.sum, disc: t.disc, net: t.net, vat: t.vat, gross: t.gross, rate: t.rate,
     notes: d.notes.filter((n) => n.on && n.t.trim()).map((n) => quoteNoteText(n, d)),
   };
   // What to look at before it goes to the client.
@@ -34,10 +34,12 @@ function quoteDocModel(r) {
   const holes = (where, t) => (t.match(/\[[^\]]+\]/g) || []).forEach((h) => warn.push(`${where}: נשאר ${h}`));
   holes('הקדמה', m.intro);
   chapters.forEach((c) => { holes(c.name, c.desc + ' ' + c.extra); c.rows.forEach((x) => holes(c.name, x.t + ' ' + x.note)); });
+  if (t.over) warn.push('המחיר הסופי שנרשם גבוה מסכום ההצעה, ולכן לא נכנס');
   qMissing(d).forEach((t) => warn.push(`${t}: יש כמות ואין מחיר`));
   chapters.filter((c) => c.mode === 'supplier' && !c.rows.length).forEach((c) => warn.push(`${c.name}: אין רשימת פריטים, הלקוח יראה רק סכום`));
   return { ...m, warn, empty };
 }
+const qMinus = (n) => `\u202a−${Math.round(n).toLocaleString('en-US')}\u202c ₪`; // the minus stays left of the number
 const quoteDocName = (m) => `הצעת מחיר${m.client ? ' - ' + m.client : ''} - ${m.date}`.replace(/[\\/:*?"<>|]+/g, '-');
 
 /* ---------- HTML: the preview, and what is printed to PDF ---------- */
@@ -65,6 +67,7 @@ function quoteDocHtml(m) {
       <div class="qd-when">${esc([m.client, m.address, m.date].filter(Boolean).join(' · '))}</div>
       ${m.chapters.map((c) => `<section class="qd-ch"><h2>${c.n}. ${esc(c.name)}</h2>${c.desc ? `<p>${esc(c.desc)}</p>` : ''}${table(c)}${c.extra.split('\n').filter(Boolean).map((t) => `<p class="x">${esc(t)}</p>`).join('')}</section>`).join('')}
       <section class="qd-total"><h2>סיכום ההצעה</h2><table><tbody>${m.chapters.map((c) => `<tr><td>${c.n}. ${esc(c.name)}</td><td class="n">${qMoney(c.total)}</td></tr>`).join('')}
+        ${m.disc ? `<tr class="t"><td>סה"כ עבודות</td><td class="n">${qMoney(m.sum)}</td></tr><tr><td>הנחה</td><td class="n">${qMinus(m.disc)}</td></tr>` : ''}
         <tr class="t"><td>סה"כ לפני מע"מ</td><td class="n">${qMoney(m.net)}</td></tr><tr><td>מע"מ ${m.rate}%</td><td class="n">${qMoney(m.vat)}</td></tr>
         <tr class="t big"><td>סה"כ כולל מע"מ</td><td class="n">${qMoney(m.gross)}</td></tr></tbody></table></section>
       ${m.notes.length ? `<section class="qd-notes"><h2>הערות כלליות</h2><ul>${m.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
@@ -168,6 +171,7 @@ async function quoteDocWord(m) {
   };
   const tc = [7800, 2400];
   const total = table(tc, [...m.chapters.map((c) => row([cell(`${c.n}. ${c.name}`, tc[0]), cell(qMoney(c.total), tc[1])])),
+    ...(m.disc ? [sum(tc, 'סה"כ עבודות', qMoney(m.sum)), row([cell('הנחה', tc[0]), cell(qMinus(m.disc), tc[1])])] : []),
     sum(tc, 'סה"כ לפני מע"מ', qMoney(m.net)), row([cell(`מע"מ ${m.rate}%`, tc[0]), cell(qMoney(m.vat), tc[1])]), sum(tc, 'סה"כ כולל מע"מ', qMoney(m.gross))]);
 
   const letter = m.intro ? [mark(), para(m.date, { spacing: { after: 240 }, r: { color: BLUE } }),

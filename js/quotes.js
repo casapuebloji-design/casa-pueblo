@@ -4,7 +4,7 @@
    Items added to a quote are also kept in the price list. Changing a price in a quote does not touch the price list. */
 
 const QUOTE_VAT = 0.18;
-const QUOTE_STATUS = { draft: 'טיוטה', sent: 'נשלחה ללקוח', approved: 'אושרה', rejected: 'לא אושרה' };
+const QUOTE_STATUS = { draft: 'טיוטה', sent: 'נשלחה ללקוח', approved: 'מחיר מוסכם', rejected: 'לא אושרה' };
 const QUOTE_MODES = { items: 'מחיר לכל סעיף', lump: 'סכום אחד לכל הפרק', supplier: 'מחיר ספק + רווח' };
 const QUOTE_UNITS = ["יח'", 'מ"ר', 'מ"א', 'קומפלט', 'קומפלט לחדר', 'שק'];
 const quoteCopy = (x) => JSON.parse(JSON.stringify(x));
@@ -80,7 +80,8 @@ const Quotes = {
     };
     d.date = todayIso();
     if (d.xl) d.xl.path = ''; // the Excel copy belongs to the original quote
-    const { data, error } = await Live.sb.from('quotes').insert({ client, address, project_id: project_id || null, data: d, total: qNet(d) }).select('id').single();
+    delete d.lock; delete d.disc; // so do the discount and the agreed price
+    const { data, error } = await Live.sb.from('quotes').insert({ client, address, project_id: project_id || null, data: d, total: qTotals(d).net }).select('id').single();
     if (error) throw error;
     this.rows = null;
     return data.id;
@@ -108,7 +109,7 @@ const Quotes = {
     const row = what === 'quote' ? this.cur : this.cat;
     const next = row.version + 1;
     const body = what === 'quote'
-      ? { client: row.client, address: row.address, status: row.status, project_id: row.project_id, data: row.data, total: qNet(row.data), version: next, updated_at: new Date().toISOString() }
+      ? { client: row.client, address: row.address, status: row.status, project_id: row.project_id, data: row.data, total: qTotals(row.data).net, version: next, updated_at: new Date().toISOString() }
       : { data: row.data, version: next, updated_at: new Date().toISOString() };
     const run = async () => {
       const { data, error } = await Live.sb.from(what === 'quote' ? 'quotes' : 'quote_catalog').update(body).eq('id', what === 'quote' ? row.id : 1).eq('version', row.version).select('version');
@@ -214,13 +215,14 @@ function quoteChapterHtml(c, cat) {
 }
 
 function quoteSummaryHtml(d) {
-  const net = qNet(d), vat = net * (d.vat ?? QUOTE_VAT), miss = qMissing(d);
+  const t = qTotals(d), miss = qMissing(d);
   const rows = d.chs.filter((c) => qChSum(c));
   return `<h2>סיכום</h2>
     ${rows.map((c) => `<div class="qt-line"><span>${esc(c.name)}</span><span>${ils(qChSum(c))}</span></div>`).join('') || '<p class="small muted">עוד לא מולאו כמויות ומחירים.</p>'}
-    <div class="qt-line t"><span>סה"כ לפני מע"מ</span><span>${ils(net)}</span></div>
-    <div class="qt-line"><span>מע"מ ${Math.round((d.vat ?? QUOTE_VAT) * 100)}%</span><span>${ils(vat)}</span></div>
-    <div class="qt-line big"><span>סה"כ כולל מע"מ</span><span>${ils(net + vat)}</span></div>
+    ${t.disc ? `<div class="qt-line t"><span>סכום ההצעה</span><span>${ils(t.sum)}</span></div><div class="qt-line"><span>הנחה</span><span>${ils(t.disc)}</span></div>` : ''}
+    <div class="qt-line t"><span>סה"כ לפני מע"מ</span><span>${ils(t.net)}</span></div>
+    <div class="qt-line"><span>מע"מ ${t.rate}%</span><span>${ils(t.vat)}</span></div>
+    <div class="qt-line big"><span>סה"כ כולל מע"מ</span><span>${ils(t.gross)}</span></div>
     ${miss.length ? `<div class="qt-warn"><b>${miss.length === 1 ? 'סעיף אחד עם כמות ובלי מחיר' : `${miss.length} סעיפים עם כמות ובלי מחיר`}</b>${miss.slice(0, 5).map((m) => `<div>${esc(m)}</div>`).join('')}</div>` : ''}`;
 }
 
@@ -246,16 +248,20 @@ function mountQuoteEditor(root, { cat = false } = {}) {
     } catch (e) { input.value = ''; alert(e.message); }
   };
   const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+  const locked = !cat && !!Quotes.cur.data.lock;
   const growAll = (el) => el.querySelectorAll('.qt-txt textarea, .qt-sup textarea').forEach(grow);
-  const draw = () => { box.innerHTML = list().map((c) => quoteChapterHtml(c, cat)).join(''); growAll(box); sums(); };
+  const draw = () => { box.innerHTML = list().map((c) => quoteChapterHtml(c, cat)).join(''); growAll(box); if (locked) dealFreeze(box); sums(); };
   const redraw = (c) => {
     const el = box.querySelector(`[data-chid="${c.id}"]`);
     el.outerHTML = quoteChapterHtml(c, cat);
     growAll(box.querySelector(`[data-chid="${c.id}"]`));
+    if (locked) dealFreeze(box);
     sums();
   };
   const sums = () => {
     if (side) side.innerHTML = quoteSummaryHtml(Quotes.cur.data);
+    const deal = root.querySelector('#qe-p');
+    if (deal) deal.innerHTML = dealProfitHtml(Quotes.cur.data);
     root.querySelectorAll('[data-autonote]').forEach((el) => (el.textContent = quoteNoteText(Quotes.cur.data.notes[+el.dataset.autonote], Quotes.cur.data)));
   };
   const upd = (el, c, it) => {
@@ -404,7 +410,8 @@ function quoteEditPage() {
   return {
     title: 'הצעת מחיר',
     html: `<div class="page-head"><div><a class="link-btn small" href="#/bo-quotes">כל ההצעות</a><h1 id="qt-title">${esc(r.client || 'הצעת מחיר')}</h1><p class="qt-status" id="qt-status" role="status">הכול נשמר</p></div>
-        <div class="head-actions" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="qt-sw"><input type="checkbox" id="qt-hide" ${Quotes.hideOff ? 'checked' : ''}> להסתיר מה שכבוי</label>${xlPick()}<button class="btn btn-ghost btn-sm" id="qt-off">כיבוי כל הפרקים</button><a class="btn btn-accent" href="#/bo-quotes?id=${esc(r.id)}&view=doc">${icon('documents')}המסמך ללקוח</a></div></div>
+        <div class="head-actions" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="qt-sw"><input type="checkbox" id="qt-hide" ${Quotes.hideOff ? 'checked' : ''}> להסתיר מה שכבוי</label>${d.lock ? '' : `${xlPick()}<button class="btn btn-ghost btn-sm" id="qt-off">כיבוי כל הפרקים</button>`}<a class="btn btn-accent" href="#/bo-quotes?id=${esc(r.id)}&view=doc">${icon('documents')}המסמך ללקוח</a></div></div>
+      ${dealBanner(d)}
       <div class="qt-grid"><div>
         <section class="card card-pad qt-meta">
           ${qField('לקוח', 'data-m="client"', r.client)}${qField('כתובת הנכס', 'data-m="address"', r.address)}${qField('תאריך', 'type="date" data-m="date"', d.date)}
@@ -415,11 +422,12 @@ function quoteEditPage() {
         <div id="qt-chs"></div>
         <div class="qt-addch">${left.length ? `<select class="input" id="qt-left" aria-label="פרק מהמחירון">${left.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn btn-ghost" id="qt-leftadd">${icon('plus')}הוספת פרק מהמחירון</button>` : ''}<button class="btn btn-ghost" id="qt-free">${icon('plus')}פרק חדש</button></div>
         <section class="card card-pad qt-notes"><h3>הערות כלליות</h3><div id="qt-notes"></div><button class="btn btn-sm btn-ghost" id="qt-noteadd">${icon('plus')}הערה</button></section>
-      </div><aside class="card card-pad qt-side" id="qt-side" aria-live="polite"></aside></div>
+      </div><aside class="card card-pad qt-side"><div id="qt-side" aria-live="polite"></div><div id="qt-deal">${dealHtml(d)}</div></aside></div>
       <datalist id="qt-units">${QUOTE_UNITS.map((u) => `<option value="${esc(u)}">`).join('')}</datalist>`,
     mount(root) {
       const ed = mountQuoteEditor(root);
       xlMount(root);
+      dealMount(root, ed.sums);
       const nbox = root.querySelector('#qt-notes');
       const drawNotes = () => {
         nbox.innerHTML = d.notes.map((n, i) => `<div class="qt-note"><input type="checkbox" data-non="${i}" ${n.on ? 'checked' : ''} aria-label="ההערה בהצעה">
@@ -432,13 +440,14 @@ function quoteEditPage() {
       root.querySelector('#qt-intro').oninput = (e) => { d.intro = e.target.value; Quotes.mark('quote'); };
       root.querySelector('.qt-meta').addEventListener('input', (e) => {
         const k = e.target.dataset.m, v = e.target.value;
+        if (k === 'status' && v === 'approved') { e.target.value = r.status; dealLock(); return; } // agreed = locked
         if (k === 'date') d.date = v; else r[k] = k === 'project_id' ? v || null : v;
         if (k === 'client') root.querySelector('#qt-title').textContent = v || 'הצעת מחיר';
         Quotes.mark('quote');
       });
       root.querySelector('#qt-hide').onchange = (e) => { Quotes.hideOff = e.target.checked; root.querySelector('.qt-grid').classList.toggle('hide-off', Quotes.hideOff); ed.draw(); };
       root.querySelector('.qt-grid').classList.toggle('hide-off', Quotes.hideOff);
-      root.querySelector('#qt-off').onclick = () => {
+      if (!d.lock) root.querySelector('#qt-off').onclick = () => {
         if (!confirm('לכבות את כל הפרקים, ולהדליק רק את מה שצריך? מה שמילאת יישמר.')) return;
         d.chs.forEach((c) => (c.on = false)); Quotes.open.clear(); ed.draw(); Quotes.mark('quote');
       };
@@ -449,6 +458,7 @@ function quoteEditPage() {
         addCh({ ...quoteCopy(c), cid: c.id, id: quoteId(), on: true, lump: '', cost: '', spec: '', items: c.items.map((it) => ({ ...it, on: true, q: '' })) });
       };
       root.querySelector('#qt-free').onclick = () => { const id = quoteId(); addCh({ id, cid: id, free: true, on: true, name: 'פרק חדש', desc: '', extra: '', mode: 'items', items: [], lump: '', cost: '', spec: '' }); };
+      if (d.lock) ['.qt-meta', '.qt-intro', '.qt-notes', '.qt-grid > div > .qt-addch'].forEach((s) => root.querySelectorAll(s).forEach((x) => (x.classList.contains('qt-addch') ? (x.style.display = 'none') : dealFreeze(x))));
     },
   };
 }
