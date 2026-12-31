@@ -101,10 +101,7 @@ function quoteDocPage() {
         if (!sure()) return;
         w.disabled = true;
         try {
-          const url = URL.createObjectURL(await quoteDocWord(m));
-          const a = Object.assign(document.createElement('a'), { href: url, download: quoteDocName(m) + '.docx' });
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          toast(await qfSave(r, quoteDocName(m) + '.docx', () => quoteDocWord(m)));
         } catch (e) { toast('קובץ ה־Word לא נוצר: ' + e.message); }
         w.disabled = false;
       };

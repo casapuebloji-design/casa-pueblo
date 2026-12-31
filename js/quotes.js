@@ -80,17 +80,18 @@ const Quotes = {
     };
     d.date = todayIso();
     if (d.xl) d.xl.path = ''; // the Excel copy belongs to the original quote
-    delete d.lock; delete d.disc; delete d.agr; // so do the discount, the agreed price and the agreement
+    delete d.lock; delete d.disc; delete d.agr; delete d.files; // so do the discount, the agreed price and the agreement
     const { data, error } = await Live.sb.from('quotes').insert({ client, address, project_id: project_id || null, data: d, total: qTotals(d).net }).select('id').single();
     if (error) throw error;
     this.rows = null;
     return data.id;
   },
   async remove(id) {
-    const { data: old } = await Live.sb.from('quotes').select('path:data->xl->>path').eq('id', id).maybeSingle();
+    const { data: old } = await Live.sb.from('quotes').select('path:data->xl->>path, files:data->files').eq('id', id).maybeSingle();
     const { error } = await Live.sb.from('quotes').delete().eq('id', id);
     if (error) throw error;
-    if (old && old.path) Live.sb.storage.from('files').remove([old.path]);
+    const gone = old ? [old.path, ...(old.files || []).map((f) => f.path)].filter(Boolean) : [];
+    if (gone.length) Live.sb.storage.from('files').remove(gone);
     this.rows = null;
   },
 
@@ -417,7 +418,7 @@ function quoteEditPage() {
           ${qField('לקוח', 'data-m="client"', r.client)}${qField('כתובת הנכס', 'data-m="address"', r.address)}${qField('תאריך', 'type="date" data-m="date"', d.date)}
           <label class="qt-f"><span>מצב</span><select class="input" data-m="status">${Object.entries(QUOTE_STATUS).map(([k, t]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           <label class="qt-f"><span>פרויקט</span><select class="input" data-m="project_id"><option value="">לא משויך</option>${Live.rows.map((p) => `<option value="${esc(p.id)}" ${p.id === r.project_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-        </section>${xlInfo(d)}
+        </section>${xlInfo(d)}${qfHtml(r)}
         <details class="card card-pad qt-intro"><summary>הקדמה ללקוח (עמוד ראשון)</summary><p class="small muted">[שם] ו־[כתובת] יתמלאו לבד במסמך.</p><textarea class="input" rows="12" id="qt-intro">${esc(d.intro)}</textarea></details>
         <div id="qt-chs"></div>
         <div class="qt-addch">${left.length ? `<select class="input" id="qt-left" aria-label="פרק מהמחירון">${left.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn btn-ghost" id="qt-leftadd">${icon('plus')}הוספת פרק מהמחירון</button>` : ''}<button class="btn btn-ghost" id="qt-free">${icon('plus')}פרק חדש</button></div>
@@ -427,6 +428,7 @@ function quoteEditPage() {
     mount(root) {
       const ed = mountQuoteEditor(root);
       xlMount(root);
+      qfMount(root);
       dealMount(root, ed.sums);
       const nbox = root.querySelector('#qt-notes');
       const drawNotes = () => {

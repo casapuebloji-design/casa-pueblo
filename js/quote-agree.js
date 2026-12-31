@@ -97,6 +97,65 @@ async function agreeMove(r) {
   });
 }
 
+/* The wave at the bottom of each page. The template keeps it in the page footer, and Word shows anything in a footer faded on the
+   screen (it prints well). So here it moves into the text: one copy anchored to the first paragraph of each page. For that the pages
+   are set here, from "clause 5" on: paragraph heights are counted with Calibri's letter widths, a bit on the safe side. */
+const AGREE_W = (() => {
+  const w = {};
+  Object.entries({ 221: "'", 226: ' ', 229: 'il', 231: 'וין', 239: 'j', 250: ',’‘', 252: '.I', 268: ':;', 291: 'ז', 303: '()', 305: 'f-J', 335: 't', 349: 'r', 367: 'נג', 386: '/', 395: 'sz', 418: '"”“L', 434: 'cxלץדךרvyk', 459: 'FS', 476: 'Zgכa', 488: 'צTYEב', 507: '–*e0123456789P', 527: 'ףXKעbdhnpquo', 545: 'Cאקפ RB', 585: 'טVסהחAמם', 623: 'תDHG', 673: 'UNOQ', 745: 'ש%w₪', 890: 'mMW' })
+    .forEach(([n, s]) => [...s].forEach((c) => { w[c] = +n; }));
+  w[' '] = 226;
+  return w;
+})();
+function agreeLines(text, size, width) {
+  const em = (t) => ([...t].reduce((n, c) => n + (AGREE_W[c] || 600), 0) / 1000) * size;
+  let lines = 1, x = 0;
+  text.trim().split(/\s+/).forEach((word) => { const n = em(word); if (x && x + n > width) { lines++; x = 0; } x += n + em(' '); });
+  return lines;
+}
+function agreeWaves(zip) {
+  const foot = Object.keys(zip.files).find((n) => /^word\/footer\d+\.xml$/.test(n) && zip.file(n).asText().includes('<wpg:wgp'));
+  if (!foot) return;
+  const parse = (s) => new DOMParser().parseFromString(s, 'text/xml');
+  const doc = parse(zip.file('word/document.xml').asText()), body = doc.getElementsByTagName('w:body')[0], W = body.namespaceURI;
+  const kid = (n, tag) => [...n.childNodes].find((c) => c.nodeName === tag);
+  const text = (p) => [...p.childNodes].filter((c) => c.nodeName === 'w:r').flatMap((x) => [...x.childNodes]).filter((c) => c.nodeName === 'w:t').map((t) => t.textContent).join('');
+  const ps = [...body.childNodes].filter((n) => n.nodeName === 'w:p');
+  const second = ps.findIndex((p) => [...p.getElementsByTagName('w:br')].some((b) => b.getAttribute('w:type') === 'page')) + 1;
+  const flow = ps.findIndex((p) => /^הלקוח מתחייב לשלם לקבלן תמורה/.test(text(p)));
+  if (!second || flow <= second) return; // not the layout this knows: the footer stays
+  const wave = [...parse(zip.file(foot).asText()).getElementsByTagName('w:r')].find((x) => x.getElementsByTagName('wpg:wgp').length);
+  let id = 9000;
+  const put = (p) => { const c = doc.importNode(wave, true); [...c.getElementsByTagName('wp:docPr')].forEach((e) => e.setAttribute('id', ++id)); p.appendChild(c); };
+  const start = (p) => {
+    const pr = kid(p, 'w:pPr') || p.insertBefore(doc.createElementNS(W, 'w:pPr'), p.firstChild);
+    const after = ['w:keepLines', 'w:keepNext', 'w:pStyle'].map((t) => kid(pr, t)).find(Boolean);
+    pr.insertBefore(doc.createElementNS(W, 'w:pageBreakBefore'), after ? after.nextSibling : pr.firstChild);
+    put(p);
+  };
+  const height = (p) => {
+    const pr = kid(p, 'w:pPr'), list = pr && kid(pr, 'w:pStyle'), sz = p.getElementsByTagName('w:sz')[0], size = sz ? sz.getAttribute('w:val') / 2 : 13;
+    const lvl = p.getElementsByTagName('w:ilvl')[0], ind = pr && kid(pr, 'w:ind'), deep = (lvl && lvl.getAttribute('w:val') === '1') || (ind && (ind.getAttribute('w:left') || ind.getAttribute('w:start')) === '1440');
+    return agreeLines(text(p), size, deep ? 440 : 476) * size * 1.321 + (list ? 0 : 8);
+  };
+  const PAGE = 645; // points for text on a page, with about two lines to spare
+  put(ps[second]);
+  start(ps[flow]);
+  let used = 0;
+  for (let i = flow; i < ps.length;) {
+    let j = i; // paragraphs that Word keeps together
+    while (j < ps.length - 1 && kid(ps[j], 'w:pPr') && kid(kid(ps[j], 'w:pPr'), 'w:keepNext')) j++;
+    const h = ps.slice(i, j + 1).reduce((n, p) => n + height(p), 0);
+    if (used && used + h > PAGE) { start(ps[i]); used = 0; }
+    used += h;
+    i = j + 1;
+  }
+  const sect = kid(body, 'w:sectPr');
+  [...sect.childNodes].filter((n) => n.nodeName === 'w:footerReference').forEach((n) => sect.removeChild(n));
+  kid(sect, 'w:pgMar').setAttribute('w:bottom', '1920');
+  zip.file('word/document.xml', new XMLSerializer().serializeToString(doc));
+}
+
 function agreeSumHtml(r) {
   const c = agreeCheck(r), ok = !c.left && !c.bad.length;
   return `<div class="qt-line t"><span>מחיר מוסכם, כולל מע"מ</span><span>${ils(c.gross)}</span></div><div class="qt-line"><span>${c.live.length + 1} תשלומים</span><span>${ils(c.sum)}</span></div>
@@ -126,11 +185,12 @@ function quoteAgreePage() {
         <section class="card card-pad"><h3 class="qa-h">אבני הדרך והתשלומים</h3><p class="small muted">מורידים את הסימון ממה שלא רלוונטי לפרויקט. רושמים אחוז או סכום, כולל מע"מ.</p>
           <div id="qa-ms"></div><button class="btn btn-sm btn-ghost" id="qa-add">${icon('plus')}אבן דרך חדשה</button>
           <div class="qa-row last"><div class="qa-txt"><b>מסירה (התשלום האחרון)</b><p class="small muted">מתוכו ${ils(AGREE_KEEP)} משולמים אחרי תיקון הליקויים, לפי ההסכם.</p></div><div id="qa-last"></div><div class="qa-tools"><button class="link-btn small" id="qa-rest">כל היתרה למסירה</button></div></div>
-          <button class="link-btn small" id="qa-keep">שמירת אבני הדרך האלה כרשימה הקבועה להסכמים הבאים</button></section>
+          <button class="link-btn small" id="qa-keep">שמירת אבני הדרך האלה כרשימה הקבועה להסכמים הבאים</button></section>${qfHtml(r)}
       </div><aside class="card card-pad qt-side"><h2>סיכום</h2><div id="qa-sum" aria-live="polite"></div><button class="btn btn-accent" id="qa-go" style="width:100%;margin-top:14px">${icon('download')}הורדת ההסכם</button><p class="small muted" id="qa-msg" role="status"></p>
         <div class="qe"><h3>אחרי החתימה</h3><label class="qt-f"><span>פרויקט בפורטל</span><select class="input" id="qa-proj"><option value="">לא משויך</option>${Live.rows.map((p) => `<option value="${esc(p.id)}" ${p.id === r.project_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
           <button class="btn btn-ghost" id="qa-move">העברה לתשלומי הפרויקט</button>${a.moved ? `<p class="small muted">${icon('check', 'xs')} הועבר לפרויקט "${esc(a.moved.name)}" ב־${fmtDate(a.moved.at)}</p>` : ''}</div></aside></div>`,
     mount(root) {
+      qfMount(root);
       const box = root.querySelector('#qa-ms'), last = root.querySelector('#qa-last');
       const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
       const sums = () => { root.querySelector('#qa-sum').innerHTML = agreeSumHtml(r); };
@@ -182,8 +242,9 @@ function quoteAgreePage() {
           if (!Office.list()) await Office.load();
           const doc = Office.current().find((x) => x.ext === 'docx' && /הסכם התקשרות/.test(x.title));
           if (!doc) throw new Error('לא מצאתי את "הסכם התקשרות מול לקוחות" ב"מסמכי המשרד".');
-          const name = await officeGenerate(doc, agreeValues(r), { need: 'סוג השירות' });
-          msg.textContent = `הורד: ${name}`;
+          const vals = agreeValues(r), name = `הסכם התקשרות - ${a.client.trim() || 'לקוח'}.docx`.replace(/[\\/:*?"<>|]+/g, '-');
+          const said = await qfSave(r, name, async () => (await officeGenerate(doc, vals, { need: 'סוג השירות', blob: true })).blob);
+          App.render(); document.getElementById('qa-msg').textContent = said; toast('ההסכם מוכן'); return;
         } catch (e) { msg.textContent = `ההסכם לא נוצר: ${e.message}`; }
         go.disabled = false;
       };

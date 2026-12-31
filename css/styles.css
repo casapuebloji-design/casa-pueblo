@@ -1207,6 +1207,8 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
 /* closing the price (js/quote-deal.js) */
 .qe { border-top: 1px solid var(--line-2); margin-top: 16px; padding-top: 14px; display: grid; gap: 12px; } .qe h3 { margin: 0; font-size: 18px; } .qe-k { flex: 1 1 100%; } .qe #qe-v { min-width: 0; } .qe #qe-vb { width: 130px; } .qe [hidden] { display: none; } .qe .qt-line.bad { color: var(--st-red); }
 .qe-ban { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; background: var(--st-green-bg, #e8f3ec); } .qe-ban b { font-size: 18px; }
+/* the client's documents (js/quote-files.js) */
+.qf { margin: 14px 0; } .qf h3 { margin: 0 0 8px; font-size: 18px; } .qf ul { list-style: none; margin: 8px 0; padding: 0; } .qf li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); } .qf p { margin: 6px 0; }
 /* the agreement (js/quote-agree.js) */
 .qa-des { grid-column: 1 / -1; flex-wrap: wrap; }
 .qa-h { margin: 0; font-size: 18px; } .qa-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--line); } .qa-row.off { opacity: .55; }

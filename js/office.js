@@ -365,8 +365,8 @@ Office.templateBytes = async function (doc) {
   return data.arrayBuffer();
 };
 
-// need: a tag the template must have, or it is an older version of it.
-async function officeGenerate(doc, values, { need } = {}) {
+// need: a tag the template must have, or it is an older version of it. blob: true returns { name, blob } instead of downloading.
+async function officeGenerate(doc, values, { need, blob: only } = {}) {
   await officeLibs();
   const zip = new PizZip(await Office.templateBytes(doc));
   const has = (tag) => zip.file('word/document.xml').asText().replace(/<[^>]+>/g, '').includes(`{${tag}}`);
@@ -378,9 +378,11 @@ async function officeGenerate(doc, values, { need } = {}) {
   }
   const tpl = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => '_____' });
   tpl.render(values);
+  agreeWaves(tpl.getZip());
   const blob = tpl.getZip().generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   const who = values['שם הלקוח'] || '';
   const name = `${doc.title}${who ? ' - ' + who : ''}.docx`.replace(/[\\/:*?"<>|]+/g, '-');
+  if (only) return { name, blob };
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
