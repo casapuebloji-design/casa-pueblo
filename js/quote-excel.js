@@ -140,7 +140,10 @@ function xlApply(d, x, cat, skip = new Set()) {
       before.filter((it) => !live.has(it)).forEach((it) => { if (qNum(it.q)) rep.cleared.push(`${c.name}: ${it.t}`); it.q = ''; delete it.xk; });
       const mine = c.items.filter((it) => !it.xk && qItemSum(it));
       if (mine.length) notes.push(`יש בפרק ${mine.length === 1 ? 'סעיף אחד' : `${mine.length} סעיפים`} עם כמות שמילאת בפורטל ולא באקסל (${ils(mine.reduce((a, it) => a + qItemSum(it), 0))})`);
-      if (e.pick && e.pick !== 2 && e.price) notes.push(qChSum(c) ? 'באקסל נבחר חישוב עם הפועלים שלך. הלקוח רואה מחיר ליחידה' : 'באקסל מולאו רק פועלים, בלי כמויות. ממלאים כמויות בחלק התחתון וטוענים שוב');
+      if (e.pick && e.pick !== 2 && e.upper) {
+        if (!e.rows.length) rep.warn.push(`${c.name}: באקסל מולאו רק פועלים, בלי כמויות, ולכן אין מחיר ללקוח. ממלאים כמויות בחלק התחתון וטוענים שוב`);
+        else if (Math.abs(qChSum(c) - e.price - round) >= 1) notes.push('באקסל נבחר חישוב עם הפועלים שלך. הלקוח רואה מחיר ליחידה');
+      }
       if (e.add > 0.5) notes.push(`באקסל נוספו לפרק ${ils(e.add)} מהעמלה והאחריות. הם לא נכנסו, כי הפרק לפי מחיר ליחידה`);
     }
     const now = qChSum(c), diff = Math.round(now - e.final);
