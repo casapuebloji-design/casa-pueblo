@@ -237,8 +237,8 @@ function dvExcel(buf, root) {
 }
 
 /* ---------- the window ---------- */
-// name: with its extension. path: in the private bucket. download: what the button does.
-function openDocView({ name, path, download }) {
+// name: with its extension. path: in the private bucket, or blob: a file just made here. download: what the button does.
+function openDocView({ name, path, blob, download }) {
   const ext = officeExt(name);
   openModal({
     title: name.replace(/\.[a-z0-9]{1,5}$/i, ''), cls: 'doc-view',
@@ -255,7 +255,7 @@ function openDocView({ name, path, download }) {
       more.onclick = () => { k = Math.min(4, k * 1.25); zoom(); };
       (async () => {
         try {
-          const [{ data, error }] = await Promise.all([Live.sb.storage.from('files').download(path), dvLibs(ext)]);
+          const [{ data, error }] = await Promise.all([blob ? { data: blob } : Live.sb.storage.from('files').download(path), dvLibs(ext)]);
           if (error) throw error;
           const buf = await data.arrayBuffer();
           if (!el.isConnected) return;

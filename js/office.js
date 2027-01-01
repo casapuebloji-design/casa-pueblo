@@ -386,7 +386,8 @@ function officePrefill(tag, s) {
   if (t === 'תאריך התחלה') return s.start ? fmtDate(s.start) : s.startMonth ? s.startMonth.split('-').reverse().join('/') : '';
   if (t === 'משך') return months ? `${months} ${+months === 1 ? 'חודש' : 'חודשים'}` : '';
   if (t === 'מספר שבועות') return weeks ? String(weeks) : '';
-  if (/^(שווי השיפוץ|סכום התמורה|סכום)$/.test(t)) return s.amount ? moneyFmt(s.amount) : '';
+  if (t === 'שווי השיפוץ') return s.amount ? moneyFmt(Math.round(moneyNum(s.amount) / (1 + QUOTE_VAT))) : ''; // the insurance letter says "plus VAT"
+  if (/^(סכום התמורה|סכום)$/.test(t)) return s.amount ? moneyFmt(s.amount) : '';
   return '';
 }
 

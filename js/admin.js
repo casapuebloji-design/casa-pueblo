@@ -1148,10 +1148,14 @@ Pages['bo-audit'] = () => ({
 const STAFF_PICK = ['חורחה עברין', 'יניב', 'עינב', 'אלכס', 'אולג'];
 function leadFor(q) { const id = q && q.lead; return id ? (Leads.list() || []).find((l) => String(l.id) === id) : null; }
 
-Pages['bo-new'] = (q) => { const L = leadFor(q) || {}; return (!isJorge() ? { title: 'פרויקט חדש', html: '<div class="page-head"><div><h1>פרויקט חדש</h1><p>רק חורחה פותח פרויקטים חדשים.</p></div></div>', mount() {} } : {
+Pages['bo-new'] = (q) => {
+  // From a closed quote (js/quote-path.js). After a refresh the quote is not loaded, so back to its page.
+  const Q = q && q.quote && isJorge() ? Quotes.cur && Quotes.cur.id === q.quote && Quotes.cur : null;
+  if (q && q.quote && !Q) return { title: 'פרויקט חדש', html: '<div class="empty">טוען…</div>', mount() { App.go('bo-quotes', { id: q.quote }, true); } };
+  const L = Q ? pathLead(Q) : leadFor(q) || {}; return (!isJorge() ? { title: 'פרויקט חדש', html: '<div class="page-head"><div><h1>פרויקט חדש</h1><p>רק חורחה פותח פרויקטים חדשים.</p></div></div>', mount() {} } : {
   title: 'פרויקט חדש',
   html: `
-    <div class="page-head"><div><a class="link-btn small" href="#/bo-home">← כל הפרויקטים</a><h1 style="margin-top:4px">פרויקט חדש</h1><p>${L.id ? `מתוך "על הפרק": ${esc(L.client)}. הפרטים מולאו מהרשימה, ואפשר לשנות.` : 'אחרי השמירה אפשר לשלוח ללקוחות הזמנה לפתיחת משתמש'}</p></div></div>
+    <div class="page-head"><div><a class="link-btn small" href="#/bo-home">← כל הפרויקטים</a><h1 style="margin-top:4px">פרויקט חדש</h1><p>${L.quote ? `מתוך הצעת המחיר של ${esc(L.client)}. הפרטים מולאו מההסכם, ואפשר לשנות. התשלומים יעברו לבד.` : L.id ? `מתוך "על הפרק": ${esc(L.client)}. הפרטים מולאו מהרשימה, ואפשר לשנות.` : 'אחרי השמירה אפשר לשלוח ללקוחות הזמנה לפתיחת משתמש'}</p></div></div>
     <form class="card card-pad" id="np" style="max-width:760px">
       <div class="form-grid two">
         <label class="field"><span>שם הפרויקט</span><input class="input" name="name" required placeholder="למשל: בית כהן" value="${esc(L.client ? 'בית ' + L.client.replace(/^משפחת\s+/, '') : '')}"></label>
@@ -1167,8 +1171,8 @@ Pages['bo-new'] = (q) => { const L = leadFor(q) || {}; return (!isJorge() ? { ti
         <label class="field"><span>סוג הפרויקט</span><select class="input" name="ptype">${PROJECT_TYPES.map((t) => `<option ${t === L.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
         <label class="field"><span>סכום השיפוץ (₪) כולל מע"מ</span><input class="input num" type="text" name="amount" inputmode="decimal" data-money value="${esc(moneyFmt(L.amount))}"></label>
         <label class="field"><span>אדריכלות, עיצוב ופיקוח (₪) כולל מע"מ</span><input class="input num" type="text" name="design" inputmode="decimal" data-money placeholder="אם קאסה פואבלו מתכננת"></label>
-        <label class="field"><span>תאריך התחלה</span><input class="input" type="date" name="start" value="${L.start_month ? L.start_month + '-01' : TODAY}"></label>
-        <label class="field"><span>תאריך יעד</span><input class="input" type="date" name="end" value="${L.start_month && L.duration_months ? (() => { const [y, m] = L.start_month.split('-').map(Number); const d = new Date(y, m - 1 + Number(L.duration_months), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })() : ''}"></label>
+        <label class="field"><span>תאריך התחלה</span><input class="input" type="date" name="start" value="${L.start || (L.start_month ? L.start_month + '-01' : TODAY)}"></label>
+        <label class="field"><span>תאריך יעד</span><input class="input" type="date" name="end" value="${L.end || (L.start_month && L.duration_months ? (() => { const [y, m] = L.start_month.split('-').map(Number); const d = new Date(y, m - 1 + Number(L.duration_months), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })() : '')}"></label>
         <label class="field"><span>תקציב כולל של המשפחה (לא חובה)</span><input class="input num" type="text" name="budget" inputmode="decimal" data-money></label>
         <label class="field"><span>תמונה ראשית</span><input class="input" type="file" name="img" accept="image/*"></label>
       </div>
@@ -1179,7 +1183,7 @@ Pages['bo-new'] = (q) => { const L = leadFor(q) || {}; return (!isJorge() ? { ti
   mount(root) {
     // Everything typed is kept in this browser until the project is created, so a failed save loses nothing.
     const form = root.querySelector('#np');
-    const DRAFT = 'casa-new-project-draft' + (L.id ? '-' + L.id : '');
+    const DRAFT = 'casa-new-project-draft' + (L.id || L.quote ? '-' + (L.id || L.quote) : '');
     try {
       const saved = JSON.parse(localStorage.getItem(DRAFT) || 'null');
       if (saved) {
@@ -1208,6 +1212,12 @@ Pages['bo-new'] = (q) => { const L = leadFor(q) || {}; return (!isJorge() ? { ti
           const pid = await createLiveProject(f);
           try { localStorage.removeItem(DRAFT); } catch (e2) { /* ignore */ }
           if (L.id) await Leads.save({ ...L, status: 'won', project_id: pid }).catch(() => {});
+          if (Q) {
+            const left = await pathJoin(Q, pid).catch((e3) => 'הפרויקט נפתח, אבל התשלומים לא עברו: ' + e3.message);
+            App.go('bo-quotes', { id: Q.id });
+            toast(left || 'הפרויקט נפתח והתשלומים הועברו אליו');
+            return;
+          }
           App.go('bo-project');
         } catch (ex) {
           btn.disabled = false;

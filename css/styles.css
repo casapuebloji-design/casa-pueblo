@@ -1230,3 +1230,10 @@ fieldset.inv-pays legend { font-size: 13px; font-weight: 600; color: var(--ink-2
 .qt-sup .s { grid-column: 2; } .qt-sup .g { grid-column: 3 / 6; } .qt-sup .link-btn { grid-column: 6; justify-self: end; padding-bottom: 10px; }
 @media (max-width: 640px) { .qt-sup, .qt-sup.list { grid-template-columns: 1fr 1fr 1fr; } .qt-sup .k { padding: 0; grid-column: 1 / -1; } .qt-sup .r, .qt-sup .t, .qt-sup .s, .qt-sup .g, .qt-sup .link-btn, .qt-sup.list .link-btn { grid-column: 1 / -1; } }
 .qd table.open { font-size: 13px; } .qd table.open td.n { white-space: nowrap; } 
+
+/* ---------- client's path (quote-path.js) ---------- */
+.qp { margin-bottom: 14px; } .qp h3 { margin: 0 0 6px; font-size: 18px; } .qp ol { list-style: none; margin: 0; padding: 0; }
+.qp li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); } .qp li:first-child { border-top: 0; }
+.qp-no { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: var(--line); color: var(--ink-2); } .qp .done .qp-no { background: var(--st-green-bg); color: var(--st-green); } .qp .next .qp-no { background: #b5562f; color: #fff; }
+.qp-t .small { color: var(--muted); } .qp-t .qt-warn { margin-top: 6px; } .qp-sums { display: block; } .qp-end { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+@media (max-width: 640px) { .qp li { grid-template-columns: 30px minmax(0, 1fr); } .qp-end { grid-column: 2; justify-content: flex-start; } .qp-end:empty { display: none; } }

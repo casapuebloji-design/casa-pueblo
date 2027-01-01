@@ -53,7 +53,7 @@ const Quotes = {
   async _load() {
     try {
       const [a, b] = await Promise.all([
-        Live.sb.from('quotes').select('id, client, address, status, total, project_id, created_at, updated_at').order('updated_at', { ascending: false }),
+        Live.sb.from('quotes').select('id, client, address, status, total, project_id, created_at, updated_at, lock:data->lock, path:data->path, files:data->files, date:data->>date').order('updated_at', { ascending: false }),
         Live.sb.from('quote_catalog').select('data, version').eq('id', 1).maybeSingle(),
       ]);
       if (a.error || b.error) throw a.error || b.error;
@@ -80,7 +80,7 @@ const Quotes = {
     };
     d.date = todayIso();
     if (d.xl) d.xl.path = ''; // the Excel copy belongs to the original quote
-    delete d.lock; delete d.disc; delete d.agr; delete d.files; // so do the discount, the agreed price and the agreement
+    delete d.lock; delete d.disc; delete d.agr; delete d.files; delete d.path; // so do the discount, the agreed price, the agreement and what followed
     const { data, error } = await Live.sb.from('quotes').insert({ client, address, project_id: project_id || null, data: d, total: qTotals(d).net }).select('id').single();
     if (error) throw error;
     this.rows = null;
@@ -380,16 +380,18 @@ function quoteForm({ title, from, row = {} }) {
 
 function quoteListPage() {
   const rows = Quotes.rows;
+  const next = (r) => (r.lock && r.status === 'approved' ? pathNext({ ...r, data: { lock: r.lock, path: r.path, files: r.files, date: r.date } }) : '');
   return {
     title: 'הצעות מחיר',
     html: `<div class="page-head"><div><h1>הצעות מחיר</h1><p>ההצעות, המחירון והרווחים גלויים רק לך. הצוות והלקוחות לא רואים אותם.</p></div>
         <div class="head-actions" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" href="#/bo-quotes?view=prices">${icon('list')}המחירון</a><button class="btn btn-accent" id="qt-new">${icon('plus')}הצעה חדשה</button></div></div>
       ${rows.length ? `<article class="card"><ul class="rows">${rows.map((r) => `<li class="row"><div class="main-col"><a class="title" href="#/bo-quotes?id=${esc(r.id)}">${esc(r.client || 'בלי שם')}</a>
-          <div class="sub">${esc([r.address, 'עודכנה ' + fmtDate(r.updated_at.slice(0, 10))].filter(Boolean).join(' · '))}</div></div>
+          <div class="sub">${esc([r.address, 'עודכנה ' + fmtDate(r.updated_at.slice(0, 10))].filter(Boolean).join(' · '))}</div>${next(r) ? `<div class="sub"><b>${esc(next(r))}</b></div>` : ''}</div>
         <div class="end">${pill(r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'red' : r.status === 'sent' ? 'blue' : 'gray', QUOTE_STATUS[r.status])}<b>${ils(r.total)}</b>
           <button class="btn btn-sm btn-ghost" data-qdup="${esc(r.id)}">שכפול</button><button class="btn btn-sm btn-quiet" data-qdel="${esc(r.id)}">מחיקה</button></div></li>`).join('')}</ul></article>
         <p class="small muted" style="margin-top:10px">הסכומים לפני מע"מ.</p>` : '<div class="empty">עוד אין הצעות. לוחצים על "הצעה חדשה", והיא נפתחת עם כל הפרקים מהמחירון.</div>'}`,
     mount(root) {
+      if (rows.some((r) => r.lock)) QPath.load().then((changed) => { if (changed && App.route.page === 'bo-quotes' && !App.route.q?.id && !modalStack.length) App.render(); }).catch(() => {});
       root.querySelector('#qt-new').onclick = () => quoteForm({ title: 'הצעה חדשה' });
       root.querySelectorAll('[data-qdup]').forEach((b) => (b.onclick = async () => {
         const { data, error } = await Live.sb.from('quotes').select('data').eq('id', b.dataset.qdup).single();
@@ -412,7 +414,7 @@ function quoteEditPage() {
     title: 'הצעת מחיר',
     html: `<div class="page-head"><div><a class="link-btn small" href="#/bo-quotes">כל ההצעות</a><h1 id="qt-title">${esc(r.client || 'הצעת מחיר')}</h1><p class="qt-status" id="qt-status" role="status">הכול נשמר</p></div>
         <div class="head-actions" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="qt-sw"><input type="checkbox" id="qt-hide" ${Quotes.hideOff ? 'checked' : ''}> להסתיר מה שכבוי</label>${d.lock ? '' : `${xlPick()}<button class="btn btn-ghost btn-sm" id="qt-off">כיבוי כל הפרקים</button>`}<a class="btn btn-accent" href="#/bo-quotes?id=${esc(r.id)}&view=doc">${icon('documents')}המסמך ללקוח</a></div></div>
-      ${dealBanner(d)}
+      ${dealBanner(d)}${pathHtml(r)}
       <div class="qt-grid"><div>
         <section class="card card-pad qt-meta">
           ${qField('לקוח', 'data-m="client"', r.client)}${qField('כתובת הנכס', 'data-m="address"', r.address)}${qField('תאריך', 'type="date" data-m="date"', d.date)}
@@ -430,6 +432,7 @@ function quoteEditPage() {
       xlMount(root);
       qfMount(root);
       dealMount(root, ed.sums);
+      pathMount(root);
       const nbox = root.querySelector('#qt-notes');
       const drawNotes = () => {
         nbox.innerHTML = d.notes.map((n, i) => `<div class="qt-note"><input type="checkbox" data-non="${i}" ${n.on ? 'checked' : ''} aria-label="ההערה בהצעה">
@@ -508,5 +511,5 @@ Pages['bo-quotes'] = (q) => {
     };
     return p;
   }
-  return q.view === 'doc' ? quoteDocPage() : q.view === 'agree' ? quoteAgreePage() : quoteEditPage();
+  return q.view === 'doc' ? quoteDocPage() : q.view === 'agree' ? quoteAgreePage() : q.view === 'ins' ? quoteInsPage() : quoteEditPage();
 };

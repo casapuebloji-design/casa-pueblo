@@ -80,7 +80,7 @@ function dealMount(root, refresh) {
   const lock = root.querySelector('#qe-lock'), open = root.querySelector('#qe-open');
   if (lock) lock.onclick = dealLock;
   if (open) open.onclick = () => {
-    if (!confirm('לפתוח את ההצעה לשינויים? המחיר המוסכם יבוטל, וצריך יהיה לסגור מחיר מחדש.')) return;
+    if (!confirm(`${d.path && d.path.signed ? 'ההסכם עם הלקוח כבר נחתם במחיר הזה. ' : ''}לפתוח את ההצעה לשינויים? המחיר המוסכם יבוטל, וצריך יהיה לסגור מחיר מחדש.`)) return;
     delete d.lock;
     r.status = 'sent';
     Quotes.mark('quote');
