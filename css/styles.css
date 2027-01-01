@@ -425,6 +425,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .rows > .row:first-child { border-top: 0; }
 .row .main-col { flex: 1; min-width: 0; }
 .row .title { font-weight: 600; color: var(--ink); }
+.row .title .doc-name { text-align: start; font-size: inherit; }
 .row .sub { font-size: 13px; color: var(--muted); }
 .row .end { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .row.clickable { cursor: pointer; }

@@ -126,6 +126,7 @@ const Office = {
     const { data, error } = await Live.sb.storage.from('files').createSignedUrl(doc.path, 600, { download: name });
     if (error || !data) { toast('ההורדה נכשלה: ' + (error ? error.message : '')); return; }
     location.href = data.signedUrl;
+    toast('הקובץ ירד. לפתיחה לוחצים עליו בחלון ההורדות של הדפדפן');
   },
 
   async viewUrl(doc) {
@@ -169,10 +170,16 @@ function officeOpenBtn(doc, label = 'פתיחה') {
   return `<button class="btn btn-sm btn-ghost" data-odl="${esc(doc.id)}">${icon('download')}${officeInline(doc.ext) ? label : 'הורדה'}</button>`;
 }
 
+// The name itself opens the document too: that is where people click first.
+function officeName(doc) {
+  if (officeInline(doc.ext) && Store.live && Office.urls[doc.path]) return `<a class="doc-name" href="${esc(Office.urls[doc.path])}" target="_blank" rel="noopener">${esc(doc.title)}</a>`;
+  return `<button class="link-btn doc-name" data-odl="${esc(doc.id)}">${esc(doc.title)}</button>`;
+}
+
 function officeRow(doc) {
   const old = Office.versions(doc.group_id).length;
   const sub = [fmtDate(String(doc.created_at).slice(0, 10)), officeSize(doc.size), old ? `<button class="link-btn small" data-over="${esc(doc.group_id)}">${old === 1 ? 'גרסה קודמת אחת' : old + ' גרסאות קודמות'}</button>` : ''].filter(Boolean).join(' · ');
-  return `<li class="row">${officeIco(doc.ext)}<div class="main-col"><div class="title">${esc(doc.title)}</div><div class="sub">${sub}</div>${doc.note ? `<div class="sub" style="margin-top:2px">${esc(doc.note)}</div>` : ''}</div>
+  return `<li class="row">${officeIco(doc.ext)}<div class="main-col"><div class="title">${officeName(doc)}</div><div class="sub">${sub}</div>${doc.note ? `<div class="sub" style="margin-top:2px">${esc(doc.note)}</div>` : ''}</div>
     <div class="end">${doc.fields && doc.fields.length ? `<button class="btn btn-sm btn-primary" data-ofill="${esc(doc.id)}">${icon('edit')}מילוי ללקוח</button>` : ''}${officeOpenBtn(doc)}<button class="btn btn-sm btn-ghost" data-onew="${esc(doc.id)}">${icon('upload')}גרסה חדשה</button><button class="icon-btn" aria-label="עריכה" title="עריכה" data-oedit="${esc(doc.id)}">${icon('edit')}</button></div></li>`;
 }
 
@@ -450,7 +457,7 @@ Pages['bo-office'] = (q) => {
   return {
     title: 'מסמכי המשרד',
     html: `
-      ${head('תבניות והמסמכים הקבועים של המשרד: הסכמים, חוזים, הצעות מחיר, כתבי כמויות ומכתבים. רק אתה רואה אותם. כל מסמך מופיע בגרסה העדכנית, והקודמות נשמרות בצד.')}
+      ${head('תבניות והמסמכים הקבועים של המשרד: הסכמים, חוזים, הצעות מחיר, כתבי כמויות ומכתבים. רק אתה רואה אותם. כל מסמך מופיע בגרסה העדכנית, והקודמות נשמרות בצד. לחיצה על שם המסמך מורידה אותו, ואז פותחים אותו ב־Word או באקסל.')}
       <div class="chips" role="group" aria-label="סינון לפי קטגוריה">
         <button class="chip" aria-pressed="${!cat}" data-ocat="">הכל<span class="n">${cur.length}</span></button>
         ${cats.filter((c) => cur.some((r) => r.cat === c)).map((c) => `<button class="chip" aria-pressed="${c === cat}" data-ocat="${esc(c)}">${esc(c)}<span class="n">${cur.filter((r) => r.cat === c).length}</span></button>`).join('')}
