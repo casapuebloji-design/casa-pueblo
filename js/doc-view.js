@@ -159,8 +159,8 @@ function dvPlace(box, { objs, tables }) {
       const img = Object.assign(make('img', `position:absolute;max-width:none;width:${w}px;height:${h}px;left:${-l * w}px;top:${-t * h}px;`), { src: url, alt: '', onload: () => URL.revokeObjectURL(url) });
       el.appendChild(make('div', `position:absolute;overflow:hidden;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;`, [img]));
     });
-    // Cut at the edge of the paper, as in print, and under the text, so that text is never hidden.
-    page.appendChild(make('div', 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1', [el]));
+    // Cut at the edge of the paper, as in print, and under the text, so that text is never hidden. The header and footer are the lowest, as in Word.
+    page.appendChild(make('div', 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:' + (at.closest('header, footer') ? -2 : -1), [el]));
   });
 }
 
