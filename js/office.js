@@ -19,6 +19,8 @@ function seedOfficeDocs() {
   ];
 }
 
+const OFFICE_CLIENTS = 'מסמכים של לקוחות';
+
 const Office = {
   rows: null,
   loading: false,
@@ -173,14 +175,37 @@ function officeOpenBtn(doc, label = 'פתיחה') {
 // The name itself opens the document too: that is where people click first.
 function officeName(doc) {
   if (officeInline(doc.ext) && Store.live && Office.urls[doc.path]) return `<a class="doc-name" href="${esc(Office.urls[doc.path])}" target="_blank" rel="noopener">${esc(doc.title)}</a>`;
-  return `<button class="link-btn doc-name" data-odl="${esc(doc.id)}">${esc(doc.title)}</button>`;
+  return `<button class="link-btn doc-name" ${dvCan(doc.ext) ? 'data-oview' : 'data-odl'}="${esc(doc.id)}">${esc(doc.title)}</button>`;
 }
 
 function officeRow(doc) {
   const old = Office.versions(doc.group_id).length;
   const sub = [fmtDate(String(doc.created_at).slice(0, 10)), officeSize(doc.size), old ? `<button class="link-btn small" data-over="${esc(doc.group_id)}">${old === 1 ? 'גרסה קודמת אחת' : old + ' גרסאות קודמות'}</button>` : ''].filter(Boolean).join(' · ');
   return `<li class="row">${officeIco(doc.ext)}<div class="main-col"><div class="title">${officeName(doc)}</div><div class="sub">${sub}</div>${doc.note ? `<div class="sub" style="margin-top:2px">${esc(doc.note)}</div>` : ''}</div>
-    <div class="end">${doc.fields && doc.fields.length ? `<button class="btn btn-sm btn-primary" data-ofill="${esc(doc.id)}">${icon('edit')}מילוי ללקוח</button>` : ''}${officeOpenBtn(doc)}<button class="btn btn-sm btn-ghost" data-onew="${esc(doc.id)}">${icon('upload')}גרסה חדשה</button><button class="icon-btn" aria-label="עריכה" title="עריכה" data-oedit="${esc(doc.id)}">${icon('edit')}</button></div></li>`;
+    <div class="end">${doc.fields && doc.fields.length ? `<button class="btn btn-sm btn-primary" data-ofill="${esc(doc.id)}">${icon('edit')}מילוי ללקוח</button>` : ''}${dvCan(doc.ext) ? `<button class="btn btn-sm btn-ghost" data-oview="${esc(doc.id)}">${icon('eye')}צפייה</button>` : ''}${officeOpenBtn(doc)}<button class="btn btn-sm btn-ghost" data-onew="${esc(doc.id)}">${icon('upload')}גרסה חדשה</button><button class="icon-btn" aria-label="עריכה" title="עריכה" data-oedit="${esc(doc.id)}">${icon('edit')}</button></div></li>`;
+}
+
+function officeView(doc) {
+  if (!Store.live || !doc.path) { toast('בגרסה המלאה המסמך נפתח כאן'); return; }
+  openDocView({ name: `${doc.title}.${doc.ext}`, path: doc.path, download: () => Office.download(doc) });
+}
+
+// The documents made for clients, kept with their quotes (see quote-files.js), under each client's name.
+Office.loadClients = async function () {
+  if (!Store.live || (this.clientsAt && Date.now() - this.clientsAt < 5000)) return false;
+  this.clientsAt = Date.now();
+  const { data, error } = await Live.sb.from('quotes').select('id, client, files:data->files, xl:data->xl').order('updated_at', { ascending: false });
+  if (error) { toast('לא הצלחנו לטעון את מסמכי הלקוחות: ' + error.message); return false; }
+  const next = (data || []).flatMap((q) => [...(q.files || []), ...(q.xl && q.xl.path ? [{ name: q.xl.file, path: q.xl.path, at: q.xl.at, xl: true }] : [])].map((f) => ({ ...f, client: q.client || 'לקוח ללא שם', quote: q.id })));
+  const changed = JSON.stringify(next) !== JSON.stringify(this.clients);
+  this.clients = next;
+  return changed;
+};
+function officeClientsHtml(files) {
+  const names = [...new Set(files.map((f) => f.client))].sort((a, b) => a.localeCompare(b, 'he'));
+  return `<article class="card" style="margin-bottom:14px"><div class="card-pad" style="padding-bottom:6px"><h3 style="margin:0">${OFFICE_CLIENTS}</h3><p class="small muted" style="margin:4px 0 0">ההסכמים, הצעות המחיר והאקסל שנשמרו מתוך הצעת המחיר של כל לקוח.</p></div>
+    ${names.map((n) => `<h4 class="of-client">${esc(n)}</h4><ul class="rows">${files.filter((f) => f.client === n).map((f) => { const i = Office.clients.indexOf(f), ext = officeExt(f.name); return `<li class="row">${officeIco(ext)}<div class="main-col"><div class="title"><button class="link-btn doc-name" data-cview="${i}">${esc(f.name.replace(/\.[a-z0-9]{1,5}$/i, ''))}</button></div><div class="sub">${f.at ? qfTime(f.at) : ''}${f.xl ? ' · האקסל שנטען' : ''}</div></div>
+      <div class="end">${dvCan(ext) ? `<button class="btn btn-sm btn-ghost" data-cview="${i}">${icon('eye')}צפייה</button>` : ''}<button class="btn btn-sm btn-ghost" data-cdl="${i}">${icon('download')}הורדה</button><a class="btn btn-sm btn-ghost" href="#/bo-quotes?id=${esc(f.quote)}">להצעת המחיר</a></div></li>`; }).join('')}</ul>`).join('')}</article>`;
 }
 
 function openOfficeUpload(prev) {
@@ -450,28 +475,36 @@ Pages['bo-office'] = (q) => {
   if (!all) return { title: 'מסמכי המשרד', html: head('טוען…'), mount() { Office.load().then(() => App.route.page === 'bo-office' && App.render()); } };
   const cur = Office.current();
   const cats = officeCats();
-  const cat = q.cat && cats.includes(q.cat) ? q.cat : '';
+  const mine = Office.clients || [];
+  const cat = q.cat && (cats.includes(q.cat) || q.cat === OFFICE_CLIENTS) ? q.cat : '';
   const term = (q.c || '').trim();
   const shown = cur.filter((r) => (!cat || r.cat === cat) && (!term || [r.title, r.cat, r.note].join(' ').includes(term)));
+  const files = mine.filter((f) => (!cat || cat === OFFICE_CLIENTS) && (!term || `${f.client} ${f.name}`.includes(term)));
   const groups = cats.map((c) => [c, shown.filter((r) => r.cat === c).sort((a, b) => a.title.localeCompare(b.title, 'he'))]).filter(([, xs]) => xs.length);
   return {
     title: 'מסמכי המשרד',
     html: `
-      ${head('תבניות והמסמכים הקבועים של המשרד: הסכמים, חוזים, הצעות מחיר, כתבי כמויות ומכתבים. רק אתה רואה אותם. כל מסמך מופיע בגרסה העדכנית, והקודמות נשמרות בצד. לחיצה על שם המסמך מורידה אותו, ואז פותחים אותו ב־Word או באקסל.')}
+      ${head('תבניות והמסמכים הקבועים של המשרד: הסכמים, חוזים, הצעות מחיר, כתבי כמויות ומכתבים. רק אתה רואה אותם. כל מסמך מופיע בגרסה העדכנית, והקודמות נשמרות בצד. לחיצה על שם המסמך פותחת אותו לקריאה כאן בפורטל. כדי לערוך, מורידים אותו.')}
       <div class="chips" role="group" aria-label="סינון לפי קטגוריה">
-        <button class="chip" aria-pressed="${!cat}" data-ocat="">הכל<span class="n">${cur.length}</span></button>
+        <button class="chip" aria-pressed="${!cat}" data-ocat="">הכל<span class="n">${cur.length + mine.length}</span></button>
+        ${mine.length ? `<button class="chip" aria-pressed="${cat === OFFICE_CLIENTS}" data-ocat="${OFFICE_CLIENTS}">${OFFICE_CLIENTS}<span class="n">${mine.length}</span></button>` : ''}
         ${cats.filter((c) => cur.some((r) => r.cat === c)).map((c) => `<button class="chip" aria-pressed="${c === cat}" data-ocat="${esc(c)}">${esc(c)}<span class="n">${cur.filter((r) => r.cat === c).length}</span></button>`).join('')}
       </div>
       <div class="toolbar"><input class="input search-input" type="search" id="of-c" placeholder="חיפוש מסמך" value="${esc(term)}"></div>
+      ${files.length ? officeClientsHtml(files) : ''}
       ${groups.length ? groups.map(([c, xs]) => `<article class="card" style="margin-bottom:14px"><div class="card-pad" style="padding-bottom:6px"><h3 style="margin:0">${esc(c)}</h3></div><ul class="rows">${xs.map(officeRow).join('')}</ul></article>`).join('')
-        : `<div class="empty">${cur.length ? 'לא נמצאו מסמכים בחיפוש הזה' : 'עוד אין מסמכים. לוחצים על "מסמך חדש" ומעלים את הראשון.'}</div>`}`,
+        : files.length ? '' : `<div class="empty">${cur.length ? 'לא נמצאו מסמכים בחיפוש הזה' : 'עוד אין מסמכים. לוחצים על "מסמך חדש" ומעלים את הראשון.'}</div>`}`,
     mount(root) {
       root.querySelector('#of-add').onclick = () => openOfficeBulk();
       root.querySelectorAll('[data-ocat]').forEach((b) => (b.onclick = () => App.go('bo-office', { cat: b.dataset.ocat, c: term }, true)));
       const s = root.querySelector('#of-c');
       s.oninput = () => App.go('bo-office', { cat, c: s.value }, true);
+      Office.loadClients().then((changed) => { if (changed && App.route.page === 'bo-office' && !modalStack.length) App.render(); });
+      root.querySelectorAll('[data-cview]').forEach((b) => (b.onclick = () => qfOpen(mine[b.dataset.cview])));
+      root.querySelectorAll('[data-cdl]').forEach((b) => (b.onclick = () => qfGet(mine[b.dataset.cdl])));
       const byId = (id) => cur.find((r) => String(r.id) === id);
       root.querySelectorAll('[data-odl]').forEach((b) => (b.onclick = () => Office.download(byId(b.dataset.odl))));
+      root.querySelectorAll('[data-oview]').forEach((b) => (b.onclick = () => officeView(byId(b.dataset.oview))));
       root.querySelectorAll('[data-onew]').forEach((b) => (b.onclick = () => openOfficeUpload(byId(b.dataset.onew))));
       root.querySelectorAll('[data-oedit]').forEach((b) => (b.onclick = () => openOfficeEdit(byId(b.dataset.oedit))));
       root.querySelectorAll('[data-over]').forEach((b) => (b.onclick = () => openOfficeVersions(b.dataset.over)));

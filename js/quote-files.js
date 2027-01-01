@@ -70,11 +70,20 @@ async function qfSave(r, name, make) {
   return where + note;
 }
 
+const qfTime = (t) => { const x = new Date(t); return `${fmtDate(t.slice(0, 10))} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+async function qfGet({ path, name }) {
+  const { data, error } = await Live.sb.storage.from('files').createSignedUrl(path, 60, { download: name });
+  if (error) return toast('הקובץ לא נפתח: ' + error.message);
+  const a = Object.assign(document.createElement('a'), { href: data.signedUrl }); document.body.appendChild(a); a.click(); a.remove();
+}
+// Word and Excel open for reading in the portal, anything else downloads.
+const qfOpen = (f) => (dvCan(officeExt(f.name)) ? openDocView({ name: f.name, path: f.path, download: () => qfGet(f) }) : qfGet(f));
+
 function qfHtml(r) {
-  const d = r.data, files = d.files || [], time = (t) => { const x = new Date(t); return `${fmtDate(t.slice(0, 10))} ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+  const d = r.data, files = d.files || [];
   return `<section class="card card-pad qf"><h3>${icon('documents', 'xs')} המסמכים של ${esc(r.client || 'הלקוח')}</h3>
     ${qfCan() ? `<p class="small" id="qf-dir">&nbsp;</p>` : ''}
-    ${files.length || (d.xl && d.xl.path) ? `<ul>${files.map((f, i) => `<li><button class="link-btn" data-qf="${i}">${esc(f.name)}</button><span class="small muted">${time(f.at)}</span><button class="link-btn small" data-qfdel="${i}">מחיקה</button></li>`).join('')}
+    ${files.length || (d.xl && d.xl.path) ? `<ul>${files.map((f, i) => `<li><button class="link-btn" data-qf="${i}">${esc(f.name)}</button><span class="small muted">${qfTime(f.at)}</span><button class="link-btn small" data-qfdel="${i}">מחיקה</button></li>`).join('')}
       ${d.xl && d.xl.path ? `<li><button class="link-btn" data-qfx>${esc(d.xl.file)}</button><span class="small muted">האקסל שנטען</span></li>` : ''}</ul>` : '<p class="small muted">כאן יישמר כל מסמך שמורידים: הצעת המחיר וההסכם.</p>'}
     <p class="small muted">${icon('shield', 'xs')} רק אתה רואה אותם. הלקוח לא.</p></section>`;
 }
@@ -90,15 +99,10 @@ function qfMount(root) {
     line.querySelector('#qf-pick').onclick = async () => { try { await qfPick(r.id); toast('מעכשיו המסמכים של הלקוח נשמרים שם'); } catch (e) { if (e.name !== 'AbortError') toast('התיקייה לא נבחרה: ' + e.message); } show(); };
   };
   show();
-  const get = async (path, name) => {
-    const { data, error } = await Live.sb.storage.from('files').createSignedUrl(path, 60, { download: name });
-    if (error) return toast('הקובץ לא נפתח: ' + error.message);
-    const a = Object.assign(document.createElement('a'), { href: data.signedUrl }); document.body.appendChild(a); a.click(); a.remove();
-  };
   box.addEventListener('click', async (e) => {
     const x = e.target.dataset, files = r.data.files || [];
-    if (x.qf !== undefined) get(files[x.qf].path, files[x.qf].name);
-    if (x.qfx !== undefined) get(r.data.xl.path, r.data.xl.file);
+    if (x.qf !== undefined) qfOpen(files[x.qf]);
+    if (x.qfx !== undefined) qfOpen({ path: r.data.xl.path, name: r.data.xl.file });
     if (x.qfdel !== undefined && confirm(`למחוק מהפורטל את "${files[x.qfdel].name}"? הקובץ שבתיקייה במחשב לא נמחק.`)) {
       const [f] = files.splice(+x.qfdel, 1);
       Quotes.mark('quote'); await Quotes.flush('quote');
