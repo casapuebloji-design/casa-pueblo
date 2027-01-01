@@ -35,7 +35,7 @@ const pathAgreeFile = (r) => (r.data.files || []).find((f) => /^הסכם התק�
 
 function pathSteps(r) {
   const d = r.data, p = d.path || {}, ins = p.ins || {}, sent = (ins.sent || [])[0], file = pathAgreeFile(r);
-  const proj = Live.rows.find((x) => x.id === r.project_id), link = proj && QPath.links && QPath.links[proj.id], ord = proj ? QPath.order(r) : null;
+  const proj = Live.rows.find((x) => x.id === r.project_id), link = proj && QPath.links && QPath.links[proj.id], ord = proj ? QPath.order(r) : null, rem = pathRemind(r);
   const btn = (act, text, main) => `<button class="btn btn-sm ${main ? 'btn-primary' : 'btn-ghost'}" data-qp="${act}">${text}</button>`;
   const small = (act, text) => `<button class="link-btn small" data-qp="${act}">${text}</button>`;
   const agree = `<a class="btn btn-sm btn-ghost" href="#/bo-quotes?id=${esc(r.id)}&view=agree">${file ? 'להסכם' : 'הכנת ההסכם'}</a>`;
@@ -55,12 +55,36 @@ function pathSteps(r) {
   } else if (p.order) steps.push({ t: 'הזמנת עבודה', done: true, sub: `סומנה ידנית ב־${fmtDate(p.order)}`, end: small('unorder', 'ביטול הסימון') });
   else steps.push({ t: 'הזמנת עבודה', sub: `מפיקים בכספית, והפורטל קולט אותה לבד תוך שעה.${sums}`, end: (link ? btn('sync', 'בדיקה עכשיו') : '') + small('order', 'סימון ידני') });
   steps.push(sent ? { t: 'מכתב לסוכנת הביטוח', done: true, sub: `נשלח ב־${fmtDate(sent.at.slice(0, 10))}. תחילת הביטוח: ${fmtDate(sent.start)}`, end: btn('ins', 'פתיחה') }
-    : { t: 'מכתב לסוכנת הביטוח', sub: ins.start ? `תחילת העבודות בפועל: ${fmtDate(ins.start)}. המכתב עוד לא נשלח` : 'מחכה לתאריך תחילת העבודות בפועל', end: btn('ins', 'הכנת המכתב', !!ins.start) });
+    : { t: 'מכתב לסוכנת הביטוח', sub: (ins.start ? `תחילת העבודות בפועל: ${fmtDate(ins.start)}. המכתב עוד לא נשלח` : 'מחכה לתאריך תחילת העבודות בפועל') + (rem && !rem.now ? (rem.at ? `. תזכורת תופיע ב־${fmtDate(rem.at)}` : '. אין תאריך בהסכם, ולכן אין תזכורת') : ''),
+      warn: rem && rem.now ? esc(pathRemindText(r, rem)) : '', end: btn('ins', 'הכנת המכתב', !!ins.start) + (rem ? small('due', rem.now ? 'דחיית התזכורת' : rem.at ? 'שינוי התזכורת' : 'קביעת תזכורת') : '') });
   const next = steps.find((s) => !s.done);
   if (next) next.next = true;
   return steps;
 }
-const pathNext = (r) => { const s = pathSteps(r).find((x) => x.next); return s ? `הצעד הבא: ${s.t}` : 'כל השלבים הושלמו'; };
+const pathNext = (r) => {
+  const steps = pathSteps(r), s = steps.find((x) => x.next), ins = (r.data.path || {}).ins || {};
+  if (!s) return 'כל השלבים הושלמו';
+  return s === steps[steps.length - 1] && !ins.start ? 'הכול מוכן, מחכה לתאריך תחילת העבודות' : `הצעד הבא: ${s.t}`;
+};
+
+/* The reminder about the insurance letter: two weeks before the works start, until the letter is sent.
+   The start is the actual one if known, else the agreement's (used only for this). data.path.due = a day Jorge chose instead. */
+const INS_REMIND_DAYS = 14;
+function pathRemind(r) {
+  const p = r.data.path || {}, ins = p.ins || {}, start = ins.start || (r.data.agr || {}).start || '';
+  if (!r.data.lock || r.status !== 'approved' || !p.signed || (ins.sent || []).length) return null;
+  let at = p.due || '';
+  if (!at && start) { const t = new Date(start + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - INS_REMIND_DAYS); at = t.toISOString().slice(0, 10); }
+  return { at, start, real: !!ins.start, now: !!at && at <= todayIso() };
+}
+const pathRemindText = (r, m) => `המכתב לביטוח של ${r.client || 'הלקוח'} עוד לא נשלח. ${m.start ? `תחילת העבודות ${m.real ? 'בפועל' : 'לפי ההסכם'}: ${fmtDate(m.start)}.` : 'תאריך תחילת העבודות עוד לא נרשם.'}`;
+// On "כל הפרויקטים", the first page Jorge sees.
+async function pathRemindHome(box) {
+  const { data, error } = await Live.sb.from('quotes').select('id, client, status, lock:data->lock, path:data->path, agrStart:data->agr->>start').eq('status', 'approved');
+  if (error || !box.isConnected) return;
+  box.innerHTML = (data || []).map((q) => ({ ...q, data: { lock: q.lock, path: q.path, agr: { start: q.agrStart } } })).map((r) => [r, pathRemind(r)]).filter(([, m]) => m && m.now)
+    .map(([r, m]) => `<div class="qt-warn qp-rem"><span>${esc(pathRemindText(r, m))}</span><a class="btn btn-sm btn-ghost" href="#/bo-quotes?id=${esc(r.id)}">למסלול הלקוח</a></div>`).join('');
+}
 
 function pathHtml(r) {
   if (!r.data.lock) return '';
@@ -96,6 +120,7 @@ function pathMount(root) {
     order: () => pathAskDate('סימון ידני', 'מסמנים ידנית רק אם ההזמנה הופקה ולא נקלטה לבד. באיזה תאריך היא הופקה?', (v) => { p.order = v; save(); }),
     unorder: () => { delete p.order; save(); },
     ins: () => App.go('bo-quotes', { id: r.id, view: 'ins' }),
+    due: () => pathAskDate('תזכורת למכתב הביטוח', 'באיזה תאריך להזכיר? התזכורת תופיע בפורטל עד שהמכתב יישלח.', (v) => { p.due = v; save(); }),
     async sync(b) {
       b.disabled = true; b.textContent = 'בודק…';
       try { await Caspit.call('sync'); QPath.at = 0; await QPath.load(); toast(QPath.order(r) ? 'הזמנת העבודה נמצאה' : 'עוד אין הזמנת עבודה חדשה בכספית ללקוח הזה'); } catch (e) { toast('הבדיקה לא הצליחה: ' + e.message); }
@@ -200,6 +225,7 @@ function quoteInsPage() {
       miss();
       root.querySelectorAll('[data-in]').forEach((i) => (i.oninput = () => {
         x[i.dataset.in] = i.value;
+        if (i.dataset.in === 'start') delete r.data.path.due; // a new start date sets the reminder anew
         if (x.text) { delete x.text; $('#in-reset').hidden = true; toast('הפרטים השתנו, ולכן הנוסח נכתב מחדש'); }
         text.value = insText(r); Quotes.mark('quote'); miss();
       }));

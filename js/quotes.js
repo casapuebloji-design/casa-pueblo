@@ -53,7 +53,7 @@ const Quotes = {
   async _load() {
     try {
       const [a, b] = await Promise.all([
-        Live.sb.from('quotes').select('id, client, address, status, total, project_id, created_at, updated_at, lock:data->lock, path:data->path, files:data->files, date:data->>date').order('updated_at', { ascending: false }),
+        Live.sb.from('quotes').select('id, client, address, status, total, project_id, created_at, updated_at, lock:data->lock, path:data->path, files:data->files, date:data->>date, agrStart:data->agr->>start').order('updated_at', { ascending: false }),
         Live.sb.from('quote_catalog').select('data, version').eq('id', 1).maybeSingle(),
       ]);
       if (a.error || b.error) throw a.error || b.error;
@@ -380,13 +380,15 @@ function quoteForm({ title, from, row = {} }) {
 
 function quoteListPage() {
   const rows = Quotes.rows;
-  const next = (r) => (r.lock && r.status === 'approved' ? pathNext({ ...r, data: { lock: r.lock, path: r.path, files: r.files, date: r.date } }) : '');
+  const full = (r) => ({ ...r, data: { lock: r.lock, path: r.path, files: r.files, date: r.date, agr: { start: r.agrStart } } });
+  const next = (r) => (r.lock && r.status === 'approved' ? pathNext(full(r)) : '');
+  const remind = (r) => { const m = pathRemind(full(r)); return m && m.now ? `<div class="qt-warn">${esc(pathRemindText(r, m))}</div>` : ''; };
   return {
     title: 'הצעות מחיר',
     html: `<div class="page-head"><div><h1>הצעות מחיר</h1><p>ההצעות, המחירון והרווחים גלויים רק לך. הצוות והלקוחות לא רואים אותם.</p></div>
         <div class="head-actions" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" href="#/bo-quotes?view=prices">${icon('list')}המחירון</a><button class="btn btn-accent" id="qt-new">${icon('plus')}הצעה חדשה</button></div></div>
       ${rows.length ? `<article class="card"><ul class="rows">${rows.map((r) => `<li class="row"><div class="main-col"><a class="title" href="#/bo-quotes?id=${esc(r.id)}">${esc(r.client || 'בלי שם')}</a>
-          <div class="sub">${esc([r.address, 'עודכנה ' + fmtDate(r.updated_at.slice(0, 10))].filter(Boolean).join(' · '))}</div>${next(r) ? `<div class="sub"><b>${esc(next(r))}</b></div>` : ''}</div>
+          <div class="sub">${esc([r.address, 'עודכנה ' + fmtDate(r.updated_at.slice(0, 10))].filter(Boolean).join(' · '))}</div>${next(r) ? `<div class="sub"><b>${esc(next(r))}</b></div>` : ''}${remind(r)}</div>
         <div class="end">${pill(r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'red' : r.status === 'sent' ? 'blue' : 'gray', QUOTE_STATUS[r.status])}<b>${ils(r.total)}</b>
           <button class="btn btn-sm btn-ghost" data-qdup="${esc(r.id)}">שכפול</button><button class="btn btn-sm btn-quiet" data-qdel="${esc(r.id)}">מחיקה</button></div></li>`).join('')}</ul></article>
         <p class="small muted" style="margin-top:10px">הסכומים לפני מע"מ.</p>` : '<div class="empty">עוד אין הצעות. לוחצים על "הצעה חדשה", והיא נפתחת עם כל הפרקים מהמחירון.</div>'}`,

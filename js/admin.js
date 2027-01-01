@@ -138,6 +138,7 @@ Pages['bo-home'] = (q) => {
     html: `
       <div class="page-head"><div><h1>כל הפרויקטים</h1><p>תמונת מצב של כל הפרויקטים הפעילים</p></div>
         ${isJorge() ? `<div class="head-actions" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" href="#/bo-office">${icon('documents')}מסמכי המשרד</a>${Store.live ? `<a class="btn btn-ghost" href="#/bo-quotes">${icon('edit')}הצעות מחיר</a><a class="btn btn-ghost" href="#/bo-caspit">${icon('receipt')}כספית</a><a class="btn btn-ghost" href="#/bo-mail">${icon('mail')}מיילים ללקוחות</a>` : ''}<a class="btn btn-accent" href="#/bo-new">${icon('plus')}פרויקט חדש</a></div>` : ''}</div>
+      <div id="bo-rem"></div>
       <div class="kpis four">
         <div class="card stat"><div class="k">פרויקטים פעילים</div><div class="v">${active.length}</div></div>
         <div class="card stat"><div class="k">אישורים שממתינים ללקוחות</div><div class="v">${active.reduce((s, p) => s + p.pendingApprovals, 0)}</div></div>
@@ -167,6 +168,7 @@ Pages['bo-home'] = (q) => {
           </article>`).join('') || '<div class="empty">אין פרויקטים שמתאימים לסינון</div>'}
       </div>`,
     mount(root) {
+      if (Store.live && isJorge()) pathRemindHome(root.querySelector('#bo-rem')).catch(() => {});
       const go = () => App.go('bo-home', { pm: root.querySelector('#bo-pm').value, stage: root.querySelector('#bo-stage').value, st: root.querySelector('#bo-st').value, c: root.querySelector('#bo-c').value }, true);
       ['#bo-pm', '#bo-stage', '#bo-st'].forEach((s) => (root.querySelector(s).onchange = go));
       let t;
