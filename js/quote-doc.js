@@ -83,10 +83,12 @@ function quoteDocPage() {
     html: `<style>@page { size: A4; margin: 14mm 14mm 17mm; @bottom-center { content: "CASA PUEBLO  ·  " counter(page) " / " counter(pages); font: 9pt Assistant, Arial, sans-serif; color: #1f4e79; } }</style>
       <div class="qd-bar"><div class="page-head"><div><a class="link-btn small" href="${back}">חזרה לעריכה</a><h1>המסמך ללקוח</h1><p>כך הלקוח יראה את ההצעה, בלי עלויות ובלי רווחים.</p></div>
         <div class="head-actions" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-accent" id="qd-pdf" ${m.chapters.length ? '' : 'disabled'}>${icon('download')}PDF</button><button class="btn btn-ghost" id="qd-word" ${m.chapters.length ? '' : 'disabled'}>${icon('download')}Word</button></div></div>
+        ${pathGuideHtml(r, 'doc')}
         ${warn.length ? `<div class="qt-warn"><b>כדאי לבדוק לפני ששולחים</b>${warn.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : ''}
         ${m.empty.length ? `<p class="small muted">דלוקים בלי מחיר, ולכן לא במסמך: ${esc(m.empty.join(', '))}.</p>` : ''}</div>
       ${m.chapters.length ? quoteDocHtml(m) : '<div class="empty">עוד אין פרק עם מחיר. ממלאים כמויות או סכום, והמסמך נבנה לבד.</div>'}`,
     mount(root) {
+      pathMount(root);
       const sure = () => !warn.length || confirm(`יש ${warn.length === 1 ? 'דבר אחד' : warn.length + ' דברים'} שכדאי לבדוק:\n\n${warn.slice(0, 8).join('\n')}\n\nלהמשיך בכל זאת?`);
       root.querySelector('#qd-pdf').onclick = async () => {
         if (!sure()) return;

@@ -53,7 +53,7 @@ const Quotes = {
   async _load() {
     try {
       const [a, b] = await Promise.all([
-        Live.sb.from('quotes').select('id, client, address, status, total, project_id, created_at, updated_at, lock:data->lock, path:data->path, files:data->files, date:data->>date, agrStart:data->agr->>start').order('updated_at', { ascending: false }),
+        Live.sb.from('quotes').select('id, client, address, status, total, project_id, created_at, updated_at, lock:data->lock, path:data->path, files:data->files, date:data->>date, agrStart:data->agr->>start, xlAt:data->xl->>at').order('updated_at', { ascending: false }),
         Live.sb.from('quote_catalog').select('data, version').eq('id', 1).maybeSingle(),
       ]);
       if (a.error || b.error) throw a.error || b.error;
@@ -380,13 +380,14 @@ function quoteForm({ title, from, row = {} }) {
 
 function quoteListPage() {
   const rows = Quotes.rows;
-  const full = (r) => ({ ...r, data: { lock: r.lock, path: r.path, files: r.files, date: r.date, agr: { start: r.agrStart } } });
-  const next = (r) => (r.lock && r.status === 'approved' ? pathNext(full(r)) : '');
+  const full = (r) => ({ ...r, data: { lock: r.lock, path: r.path, files: r.files, date: r.date, agr: { start: r.agrStart }, xl: { at: r.xlAt } } });
+  const next = (r) => (r.status === 'rejected' ? '' : pathNext(full(r)));
   const remind = (r) => { const m = pathRemind(full(r)); return m && m.now ? `<div class="qt-warn">${esc(pathRemindText(r, m))}</div>` : ''; };
   return {
     title: 'הצעות מחיר',
     html: `<div class="page-head"><div><h1>הצעות מחיר</h1><p>ההצעות, המחירון והרווחים גלויים רק לך. הצוות והלקוחות לא רואים אותם.</p></div>
         <div class="head-actions" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" href="#/bo-quotes?view=prices">${icon('list')}המחירון</a><button class="btn btn-accent" id="qt-new">${icon('plus')}הצעה חדשה</button></div></div>
+      <section class="card card-pad qp-guide"><div class="qp-gt"><b>לקוח חדש? מתחילים מהאקסל</b><p>ממלאים את קובץ האקסל של המשרד ושומרים אותו. אחר כך לוחצים "הצעה חדשה", והפורטל יוביל אותך משם שלב אחרי שלב.</p></div></section>
       ${rows.length ? `<article class="card"><ul class="rows">${rows.map((r) => `<li class="row"><div class="main-col"><a class="title" href="#/bo-quotes?id=${esc(r.id)}">${esc(r.client || 'בלי שם')}</a>
           <div class="sub">${esc([r.address, 'עודכנה ' + fmtDate(r.updated_at.slice(0, 10))].filter(Boolean).join(' · '))}</div>${next(r) ? `<div class="sub"><b>${esc(next(r))}</b></div>` : ''}${remind(r)}</div>
         <div class="end">${pill(r.status === 'approved' ? 'green' : r.status === 'rejected' ? 'red' : r.status === 'sent' ? 'blue' : 'gray', QUOTE_STATUS[r.status])}<b>${ils(r.total)}</b>
@@ -416,7 +417,7 @@ function quoteEditPage() {
     title: 'הצעת מחיר',
     html: `<div class="page-head"><div><a class="link-btn small" href="#/bo-quotes">כל ההצעות</a><h1 id="qt-title">${esc(r.client || 'הצעת מחיר')}</h1><p class="qt-status" id="qt-status" role="status">הכול נשמר</p></div>
         <div class="head-actions" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><label class="qt-sw"><input type="checkbox" id="qt-hide" ${Quotes.hideOff ? 'checked' : ''}> להסתיר מה שכבוי</label>${d.lock ? '' : `${xlPick()}<button class="btn btn-ghost btn-sm" id="qt-off">כיבוי כל הפרקים</button>`}<a class="btn btn-accent" href="#/bo-quotes?id=${esc(r.id)}&view=doc">${icon('documents')}המסמך ללקוח</a></div></div>
-      ${dealBanner(d)}${pathHtml(r)}
+      ${pathHtml(r)}${dealBanner(d)}
       <div class="qt-grid"><div>
         <section class="card card-pad qt-meta">
           ${qField('לקוח', 'data-m="client"', r.client)}${qField('כתובת הנכס', 'data-m="address"', r.address)}${qField('תאריך', 'type="date" data-m="date"', d.date)}

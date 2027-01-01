@@ -180,6 +180,7 @@ function quoteAgreePage() {
   return {
     title: 'הסכם התקשרות',
     html: `<div class="page-head"><div><a class="link-btn small" href="${back}">חזרה להצעה</a><h1>הסכם התקשרות</h1><p class="qt-status" id="qt-status" role="status">הכול נשמר</p></div></div>
+      ${pathGuideHtml(r, 'agree')}
       <div class="qt-grid"><div>
         <section class="card card-pad qt-meta">${f('שם הלקוח, כמו שיופיע בהסכם', 'client')}${f('תעודת זהות', 'tz')}${f('כתובת הנכס', 'address')}${f('תאריך ההסכם', 'date', 'type="date"')}${f('תחילת העבודות', 'start', 'type="date"')}${f('משך, בשבועות', 'weeks', 'inputmode="numeric"')}
           <label class="qt-sw qa-des"><input type="checkbox" id="qa-design" ${a.design ? 'checked' : ''}> העבודה כוללת גם אדריכלות ועיצוב פנים <span class="small muted">(משנה את כותרת ההסכם)</span></label></section>
@@ -192,6 +193,7 @@ function quoteAgreePage() {
           <button class="btn btn-ghost" id="qa-move">העברה לתשלומי הפרויקט</button>${a.moved ? `<p class="small muted">${icon('check', 'xs')} הועבר לפרויקט "${esc(a.moved.name)}" ב־${fmtDate(a.moved.at)}</p>` : ''}</div></aside></div>`,
     mount(root) {
       qfMount(root);
+      pathMount(root);
       const box = root.querySelector('#qa-ms'), last = root.querySelector('#qa-last');
       const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
       const sums = () => { root.querySelector('#qa-sum').innerHTML = agreeSumHtml(r); };

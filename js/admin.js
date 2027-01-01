@@ -1158,6 +1158,7 @@ Pages['bo-new'] = (q) => {
   title: 'פרויקט חדש',
   html: `
     <div class="page-head"><div><a class="link-btn small" href="#/bo-home">← כל הפרויקטים</a><h1 style="margin-top:4px">פרויקט חדש</h1><p>${L.quote ? `מתוך הצעת המחיר של ${esc(L.client)}. הפרטים מולאו מההסכם, ואפשר לשנות. התשלומים יעברו לבד.` : L.id ? `מתוך "על הפרק": ${esc(L.client)}. הפרטים מולאו מהרשימה, ואפשר לשנות.` : 'אחרי השמירה אפשר לשלוח ללקוחות הזמנה לפתיחת משתמש'}</p></div></div>
+    ${L.quote ? '<section class="card card-pad qp-guide" style="max-width:760px"><div class="qp-gt"><b>עכשיו: פתיחת הפרויקט</b><p>בודקים את הפרטים, <b>רושמים את שם הלקוח ואת המייל שלו</b>, ולוחצים למטה "יצירת הפרויקט". הלקוח יקבל הזמנה לפורטל.</p></div></section>' : ''}
     <form class="card card-pad" id="np" style="max-width:760px">
       <div class="form-grid two">
         <label class="field"><span>שם הפרויקט</span><input class="input" name="name" required placeholder="למשל: בית כהן" value="${esc(L.client ? 'בית ' + L.client.replace(/^משפחת\s+/, '') : '')}"></label>
